@@ -1067,114 +1067,108 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
 
     if (myFlag == Extrema_ExtFlag_MIN || myFlag == Extrema_ExtFlag_MINMAX)
     {
-      Extrema_ElementType anElemType;
-      int                 iU;
-      int                 iV;
-      int                 iU2;
-      int                 iV2;
-      bool                isMin;
-      int                 i;
-
       const auto*  aFaces  = myFacePntParams.Data();
       const size_t aStride = myFacePntParams.NbColumns();
-      for (NoU = 1; NoU < myusample; NoU++)
-      {
-        const auto* aRow     = aFaces + size_t(NoU) * aStride;
-        const auto* aPrevRow = aRow - aStride;
-        for (NoV = 1; NoV < myvsample; NoV++)
+      const auto   scanRows = [&](int theFirst, int theLast, auto&& theVisit) {
+        for (int u = theFirst; u < theLast; ++u)
         {
-          const auto& aParam = aRow[NoV];
-
-          isMin      = false;
-          anElemType = aParam.GetElementType();
-
-          if (anElemType == Extrema_Face)
+          const auto* aRow     = aFaces + size_t(u) * aStride;
+          const auto* aPrevRow = aRow - aStride;
+          for (int v = 1; v < myvsample; ++v)
           {
-            isMin = true;
-          }
-          else
-          {
-            // Check if it is a boundary edge or corner vertex.
-            aParam.GetIndices(iU, iV);
-
-            if (anElemType == Extrema_UIsoEdge)
+            const auto& aSeed = aRow[v];
+            const auto  aType = aSeed.GetElementType();
+            if (aType == Extrema_Face)
             {
-              isMin = (iV == 1 || iV == myvsample);
-            }
-            else if (anElemType == Extrema_VIsoEdge)
-            {
-              isMin = (iU == 1 || iU == myusample);
-            }
-            else if (anElemType == Extrema_Node)
-            {
-              isMin = (iU == 1 || iU == myusample) && (iV == 1 || iV == myvsample);
+              theVisit(aSeed);
+              continue;
             }
 
-            if (!isMin)
-            {
-              // This is a middle element.
-              if (anElemType == Extrema_UIsoEdge
-                  || (anElemType == Extrema_Node && (iU == 1 || iU == myusample)))
+            int iU, iV;
+            aSeed.GetIndices(iU, iV);
+            const auto isSame = [&](const Extrema_POnSurfParams& theOther) {
+              if (theOther.GetElementType() != aType)
               {
-                // Check the down face.
-                const auto& aDownParam = aRow[NoV - 1];
-
-                if (aDownParam.GetElementType() == anElemType)
-                {
-                  aDownParam.GetIndices(iU2, iV2);
-                  isMin = (iU == iU2 && iV == iV2);
-                }
+                return false;
               }
-              else if (anElemType == Extrema_VIsoEdge
-                       || (anElemType == Extrema_Node && (iV == 1 || iV == myvsample)))
-              {
-                // Check the right face.
-                const auto& aRightParam = aPrevRow[NoV];
-
-                if (aRightParam.GetElementType() == anElemType)
-                {
-                  aRightParam.GetIndices(iU2, iV2);
-                  isMin = (iU == iU2 && iV == iV2);
-                }
-              }
-              else if (iU == NoU && iV == NoV)
-              {
-                // Check the lower-left node. For this purpose it is necessary
-                // to check lower-left, lower and left faces.
-                isMin = true;
-
-                const Extrema_POnSurfParams* anOtherParam[3] = {&aRow[NoV - 1],
-                                                                &aPrevRow[NoV - 1],
-                                                                &aPrevRow[NoV]};
-
-                for (i = 0; i < 3 && isMin; i++)
-                {
-                  if (anOtherParam[i]->GetElementType() == Extrema_Node)
-                  {
-                    anOtherParam[i]->GetIndices(iU2, iV2);
-                    isMin = (iU == iU2 && iV == iV2);
-                  }
-                  else
-                  {
-                    isMin = false;
-                  }
-                }
-              }
-            }
-          }
-
-          if (isMin)
-          {
-            if (toCollect)
+              int iU2, iV2;
+              theOther.GetIndices(iU2, iV2);
+              return iU == iU2 && iV == iV2;
+            };
+            const bool onU = iU == 1 || iU == myusample;
+            const bool onV = iV == 1 || iV == myvsample;
+            bool       isMin;
+            if (aType == Extrema_UIsoEdge || (aType == Extrema_Node && onU))
             {
-              aSeeds.push_back(&aParam);
+              isMin = onV || isSame(aRow[v - 1]);
+            }
+            else if (aType == Extrema_VIsoEdge || (aType == Extrema_Node && onV))
+            {
+              isMin = onU || isSame(aPrevRow[v]);
             }
             else
             {
-              FindSolution(P, aParam);
+              // An interior node must win all four incident faces.
+              isMin = iU == u && iV == v && isSame(aRow[v - 1]) && isSame(aPrevRow[v - 1])
+                      && isSame(aPrevRow[v]);
+            }
+            if (isMin)
+            {
+              theVisit(aSeed);
             }
           }
         }
+      };
+
+      const auto scanParallel = [&] {
+        const int aRows = myusample - 1;
+        if (!toCollect || aRows < 32)
+        {
+          return false;
+        }
+        auto&     aPool    = *OSD_ThreadPool::DefaultPool();
+        const int aWorkers = std::min({6, aRows / 16, aPool.NbDefaultThreadsToLaunch()});
+        if (aWorkers < 2)
+        {
+          return false;
+        }
+        OSD_ThreadPool::Launcher aLauncher(aPool, aWorkers);
+        if (!aLauncher.HasThreads())
+        {
+          return false;
+        }
+        const int                     aChunks = aLauncher.NbThreads();
+        std::vector<decltype(aSeeds)> aParts(aChunks);
+        try
+        {
+          aLauncher.Perform(0, aChunks, [&](int, int theChunk) {
+            const int aFirst = 1 + int(size_t(aRows) * theChunk / aChunks);
+            const int aLast  = 1 + int(size_t(aRows) * (theChunk + 1) / aChunks);
+            scanRows(aFirst, aLast, [&](const Extrema_POnSurfParams& theSeed) {
+              aParts[theChunk].push_back(&theSeed);
+            });
+          });
+        }
+        catch (const Standard_ProgramError&)
+        {
+          return false;
+        }
+        for (const auto& aPart : aParts)
+        {
+          aSeeds.insert(aSeeds.end(), aPart.begin(), aPart.end());
+        }
+        return true;
+      };
+      if (!scanParallel())
+      {
+        scanRows(1, myusample, [&](const Extrema_POnSurfParams& theSeed) {
+          if (toCollect)
+          {
+            aSeeds.push_back(&theSeed);
+            return;
+          }
+          FindSolution(P, theSeed);
+        });
       }
     }
 
