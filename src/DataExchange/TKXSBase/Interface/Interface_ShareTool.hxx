@@ -86,6 +86,11 @@ public:
   Standard_EXPORT Interface_EntityIterator
     Sharings(const occ::handle<Standard_Transient>& ent) const;
 
+  //! Returns the sharing entities of the given type, in graph order.
+  Standard_EXPORT Interface_EntityIterator
+    Sharings(const occ::handle<Standard_Transient>& theEntity,
+             const occ::handle<Standard_Type>&      theType) const;
+
   //! Returns the count of Sharing Entities of an Entity, which
   //! are Kind of a given Type
   Standard_EXPORT int NbTypedSharings(const occ::handle<Standard_Transient>& ent,
