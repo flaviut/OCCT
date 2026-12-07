@@ -644,7 +644,7 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
       return false;
     }
     auto&     aPool    = *OSD_ThreadPool::DefaultPool();
-    const int aWorkers = std::min({12, aRows / 8, aPool.NbDefaultThreadsToLaunch()});
+    const int aWorkers = std::min({6, aRows / 8, aPool.NbDefaultThreadsToLaunch()});
     if (aWorkers < 2)
     {
       return false;
@@ -1175,7 +1175,7 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
       const auto solveParallel = [&] {
         auto&     aPool = *OSD_ThreadPool::DefaultPool();
         const int aWorkers =
-          std::min({12, int(aSeeds.size() / 12), aPool.NbDefaultThreadsToLaunch()});
+          std::min({6, int(aSeeds.size() / 12), aPool.NbDefaultThreadsToLaunch()});
         if (aWorkers < 2)
         {
           return false;
