@@ -30,10 +30,6 @@
 #include <Interface_ParamType.hxx>
 #include <NCollection_Sequence.hxx>
 #include <StepData_Logical.hxx>
-
-#include <functional>
-#include <string_view>
-
 class Interface_Check;
 class TCollection_AsciiString;
 class StepData_PDescr;
@@ -457,21 +453,6 @@ private:
   //! If found, returns its EntityNumber, else returns Zero.
   Standard_EXPORT int FindEntityNumber(const int num, const int id) const;
 
-  struct TypeNameHash
-  {
-    size_t operator()(std::string_view theName) const noexcept
-    {
-      return std::hash<std::string_view>{}(theName);
-    }
-
-    bool operator()(std::string_view theLeft, std::string_view theRight) const noexcept
-    {
-      return theLeft == theRight;
-    }
-  };
-
-  int typeIndex(const char* theName);
-
   //! Prepare string to use in OCCT exchange structure.
   //! If code page is Resource_FormatType_NoConversion,
   //! clean only special characters without conversion;
@@ -483,8 +464,7 @@ private:
   NCollection_Array1<int>                         theidents;
   NCollection_Array1<int>                         thetypes;
   NCollection_IndexedMap<TCollection_AsciiString> thenametypes;
-  NCollection_DataMap<std::string_view, int, TypeNameHash> myTypeIndices;
-  NCollection_DataMap<int, int>                            themults;
+  NCollection_DataMap<int, int>                   themults;
   int                                             thenbents;
   int                                             thelastn;
   int                                             thenbhead;

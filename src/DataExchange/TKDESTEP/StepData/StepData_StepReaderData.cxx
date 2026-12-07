@@ -375,22 +375,6 @@ StepData_StepReaderData::StepData_StepReaderData(const int                 nbhea
 
 //=================================================================================================
 
-int StepData_StepReaderData::typeIndex(const char* theName)
-{
-  const std::string_view aName(theName);
-  if (const int* anIndex = myTypeIndices.Seek(aName))
-  {
-    return *anIndex;
-  }
-
-  const int anIndex = thenametypes.Add(TCollection_AsciiString(aName));
-  // Keep the view into the owned name, not the parser's temporary text arena.
-  myTypeIndices.Bind(thenametypes.FindKey(anIndex).ToCString(), anIndex);
-  return anIndex;
-}
-
-//=================================================================================================
-
 void StepData_StepReaderData::SetRecord(const int         num,
                                         const char* const ident,
                                         const char* const type,
@@ -403,7 +387,7 @@ void StepData_StepReaderData::SetRecord(const int         num,
     thenbents++; // total number of proper file terms
   }
 
-  thetypes.ChangeValue(num) = typeIndex(type);
+  thetypes.ChangeValue(num) = thenametypes.Add(TCollection_AsciiString(type));
 
   if (ident[0] == '$')
   {
