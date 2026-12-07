@@ -98,7 +98,6 @@ namespace step {
       size_t myPiece = 0;
       const char* myCursor = nullptr;
       const char* myLimit = nullptr;
-      std::string myToken;
     };
 
 };

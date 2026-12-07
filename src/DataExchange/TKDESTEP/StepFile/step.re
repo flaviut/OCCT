@@ -27,8 +27,7 @@ int step::scanner::lex(step::parser::semantic_type* theValue)
 
 int step::scanner::emitText(const char* theStart, Interface_ParamType theType, int theToken)
 {
-  myToken.assign(theStart, myCursor);
-  myDataModel->CreateNewText(myToken.c_str(), static_cast<int>(myToken.size()));
+  myDataModel->CreateNewText(theStart, static_cast<int>(myCursor - theStart));
   if (theToken == Token::QUID)
   {
     myDataModel->SetTypeArg(theType);

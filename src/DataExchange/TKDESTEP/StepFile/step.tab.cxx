@@ -338,157 +338,157 @@ void parser::yy_print_(std::ostream& yyo, const basic_symbol<Base>& yysym) const
     YY_USE(yykind);
     yyo << ')';
   }
-}
+  }
 #endif
 
-void parser::yypush_(const char* m, YY_MOVE_REF(stack_symbol_type) sym)
-{
-  if (m)
-    YY_SYMBOL_PRINT(m, sym);
-  yystack_.push(YY_MOVE(sym));
-}
+  void parser::yypush_(const char* m, YY_MOVE_REF(stack_symbol_type) sym)
+  {
+    if (m)
+      YY_SYMBOL_PRINT(m, sym);
+    yystack_.push(YY_MOVE(sym));
+  }
 
-void parser::yypush_(const char* m, state_type s, YY_MOVE_REF(symbol_type) sym)
-{
+  void parser::yypush_(const char* m, state_type s, YY_MOVE_REF(symbol_type) sym)
+  {
 #if 201103L <= YY_CPLUSPLUS
-  yypush_(m, stack_symbol_type(s, std::move(sym)));
+    yypush_(m, stack_symbol_type(s, std::move(sym)));
 #else
   stack_symbol_type ss(s, sym);
   yypush_(m, ss);
 #endif
-}
+  }
 
-void parser::yypop_(int n) YY_NOEXCEPT
-{
-  yystack_.pop(n);
-}
+  void parser::yypop_(int n) YY_NOEXCEPT
+  {
+    yystack_.pop(n);
+  }
 
 #if YYDEBUG
-std::ostream& parser::debug_stream() const
-{
-  return *yycdebug_;
-}
+  std::ostream& parser::debug_stream() const
+  {
+    return *yycdebug_;
+  }
 
-void parser::set_debug_stream(std::ostream& o)
-{
-  yycdebug_ = &o;
-}
+  void parser::set_debug_stream(std::ostream& o)
+  {
+    yycdebug_ = &o;
+  }
 
-parser::debug_level_type parser::debug_level() const
-{
-  return yydebug_;
-}
+  parser::debug_level_type parser::debug_level() const
+  {
+    return yydebug_;
+  }
 
-void parser::set_debug_level(debug_level_type l)
-{
-  yydebug_ = l;
-}
+  void parser::set_debug_level(debug_level_type l)
+  {
+    yydebug_ = l;
+  }
 #endif // YYDEBUG
 
-parser::state_type parser::yy_lr_goto_state_(state_type yystate, int yysym)
-{
-  int yyr = yypgoto_[yysym - YYNTOKENS] + yystate;
-  if (0 <= yyr && yyr <= yylast_ && yycheck_[yyr] == yystate)
-    return yytable_[yyr];
-  else
-    return yydefgoto_[yysym - YYNTOKENS];
-}
-
-bool parser::yy_pact_value_is_default_(int yyvalue) YY_NOEXCEPT
-{
-  return yyvalue == yypact_ninf_;
-}
-
-bool parser::yy_table_value_is_error_(int yyvalue) YY_NOEXCEPT
-{
-  return yyvalue == yytable_ninf_;
-}
-
-int parser::operator()()
-{
-  return parse();
-}
-
-int parser::parse()
-{
-  int yyn;
-  /// Length of the RHS of the rule being reduced.
-  int yylen = 0;
-
-  // Error handling.
-  int yynerrs_     = 0;
-  int yyerrstatus_ = 0;
-
-  /// The lookahead symbol.
-  symbol_type yyla;
-
-  /// The return value of parse ().
-  int yyresult;
-
-#if YY_EXCEPTIONS
-  try
-#endif // YY_EXCEPTIONS
+  parser::state_type parser::yy_lr_goto_state_(state_type yystate, int yysym)
   {
-    YYCDEBUG << "Starting parse\n";
+    int yyr = yypgoto_[yysym - YYNTOKENS] + yystate;
+    if (0 <= yyr && yyr <= yylast_ && yycheck_[yyr] == yystate)
+      return yytable_[yyr];
+    else
+      return yydefgoto_[yysym - YYNTOKENS];
+  }
 
-    /* Initialize the stack.  The initial state will be set in
-       yynewstate, since the latter expects the semantical and the
-       location values to have been already stored, initialize these
-       stacks with a primary value.  */
-    yystack_.clear();
-    yypush_(YY_NULLPTR, 0, YY_MOVE(yyla));
+  bool parser::yy_pact_value_is_default_(int yyvalue) YY_NOEXCEPT
+  {
+    return yyvalue == yypact_ninf_;
+  }
 
-  /*-----------------------------------------------.
-  | yynewstate -- push a new symbol on the stack.  |
-  `-----------------------------------------------*/
-  yynewstate:
-    YYCDEBUG << "Entering state " << int(yystack_[0].state) << '\n';
-    YY_STACK_PRINT();
+  bool parser::yy_table_value_is_error_(int yyvalue) YY_NOEXCEPT
+  {
+    return yyvalue == yytable_ninf_;
+  }
 
-    // Accept?
-    if (yystack_[0].state == yyfinal_)
-      YYACCEPT;
+  int parser::operator()()
+  {
+    return parse();
+  }
 
-    goto yybackup;
+  int parser::parse()
+  {
+    int yyn;
+    /// Length of the RHS of the rule being reduced.
+    int yylen = 0;
 
-  /*-----------.
-  | yybackup.  |
-  `-----------*/
-  yybackup:
-    // Try to take a decision without lookahead.
-    yyn = yypact_[+yystack_[0].state];
-    if (yy_pact_value_is_default_(yyn))
-      goto yydefault;
+    // Error handling.
+    int yynerrs_     = 0;
+    int yyerrstatus_ = 0;
 
-    // Read a lookahead token.
-    if (yyla.empty())
-    {
-      YYCDEBUG << "Reading a token\n";
+    /// The lookahead symbol.
+    symbol_type yyla;
+
+    /// The return value of parse ().
+    int yyresult;
+
 #if YY_EXCEPTIONS
-      try
+    try
 #endif // YY_EXCEPTIONS
+    {
+      YYCDEBUG << "Starting parse\n";
+
+      /* Initialize the stack.  The initial state will be set in
+         yynewstate, since the latter expects the semantical and the
+         location values to have been already stored, initialize these
+         stacks with a primary value.  */
+      yystack_.clear();
+      yypush_(YY_NULLPTR, 0, YY_MOVE(yyla));
+
+    /*-----------------------------------------------.
+    | yynewstate -- push a new symbol on the stack.  |
+    `-----------------------------------------------*/
+    yynewstate:
+      YYCDEBUG << "Entering state " << int(yystack_[0].state) << '\n';
+      YY_STACK_PRINT();
+
+      // Accept?
+      if (yystack_[0].state == yyfinal_)
+        YYACCEPT;
+
+      goto yybackup;
+
+    /*-----------.
+    | yybackup.  |
+    `-----------*/
+    yybackup:
+      // Try to take a decision without lookahead.
+      yyn = yypact_[+yystack_[0].state];
+      if (yy_pact_value_is_default_(yyn))
+        goto yydefault;
+
+      // Read a lookahead token.
+      if (yyla.empty())
       {
-        yyla.kind_ = yytranslate_(yylex(&yyla.value));
-      }
+        YYCDEBUG << "Reading a token\n";
 #if YY_EXCEPTIONS
-      catch (const syntax_error& yyexc)
+        try
+#endif // YY_EXCEPTIONS
+        {
+          yyla.kind_ = yytranslate_(yylex(&yyla.value));
+        }
+#if YY_EXCEPTIONS
+        catch (const syntax_error& yyexc)
+        {
+          YYCDEBUG << "Caught exception: " << yyexc.what() << '\n';
+          error(yyexc);
+          goto yyerrlab1;
+        }
+#endif // YY_EXCEPTIONS
+      }
+      YY_SYMBOL_PRINT("Next token is", yyla);
+
+      if (yyla.kind() == symbol_kind::S_YYerror)
       {
-        YYCDEBUG << "Caught exception: " << yyexc.what() << '\n';
-        error(yyexc);
+        // The scanner already issued an error message, process directly
+        // to error recovery.  But do not keep the error token as
+        // lookahead, it is too special and may lead us to an endless
+        // loop in error recovery. */
+        yyla.kind_ = symbol_kind::S_YYUNDEF;
         goto yyerrlab1;
-      }
-#endif // YY_EXCEPTIONS
-    }
-    YY_SYMBOL_PRINT("Next token is", yyla);
-
-    if (yyla.kind() == symbol_kind::S_YYerror)
-    {
-      // The scanner already issued an error message, process directly
-      // to error recovery.  But do not keep the error token as
-      // lookahead, it is too special and may lead us to an endless
-      // loop in error recovery. */
-      yyla.kind_ = symbol_kind::S_YYUNDEF;
-      goto yyerrlab1;
     }
 
     /* If the proper action on seeing token YYLA.TYPE is to reduce or
@@ -550,156 +550,156 @@ int parser::parse()
 #if YY_EXCEPTIONS
       try
 #endif // YY_EXCEPTIONS
-      {
-        switch (yyn)
         {
-          case 11: // stepf: stepf3
+          switch (yyn)
           {
-            return (0); /*  fini pour celui-la  */
-          }
-          break;
-
-          case 16: // endhead: DATA
-          {
-            StepData->FinalOfHead();
-          }
-          break;
-
-          case 17: // listype: TYPE
-          {
-            StepData->RecordTypeText();
-          }
-          break;
-
-          case 18: // deblist: '('
-          {
-            StepData->RecordListStart();
-          }
-          break;
-
-          case 19: // finlist: ')'
-          {
-            if (StepData->GetModePrint() > 0)
+            case 11: // stepf: stepf3
             {
-              printf("Record no : %d -- ", StepData->GetNbRecord() + 1);
-              StepData->PrintCurrentRecord();
+              return (0); /*  fini pour celui-la  */
             }
-            StepData->RecordNewEntity();
-            yyerrstatus_ = 0;
-          }
-          break;
-
-          case 22: // arglist: IDENT
-          {
-            StepData->SetTypeArg(Interface_ParamIdent);
-            StepData->CreateNewArg();
-          }
-          break;
-
-          case 23: // arglist: QUID
-          {
-            StepData->CreateNewArg();
-          }
-          break;
-
-          case 24: // arglist: listarg
-          {
-            StepData->CreateNewArg();
-          }
-          break;
-
-          case 25: // arglist: listype listarg
-          {
-            StepData->CreateNewArg();
-          }
-          break;
-
-          case 26: // arglist: error
-          {
-            StepData->CreateErrorArg();
-          }
-          break;
-
-          case 27: // arglist: arglist ',' IDENT
-          {
-            StepData->SetTypeArg(Interface_ParamIdent);
-            StepData->CreateNewArg();
-          }
-          break;
-
-          case 28: // arglist: arglist ',' QUID
-          {
-            StepData->CreateNewArg();
-          }
-          break;
-
-          case 29: // arglist: arglist ',' listarg
-          {
-            StepData->CreateNewArg();
-          }
-          break;
-
-          case 30: // arglist: arglist ',' listype listarg
-          {
-            StepData->CreateNewArg();
-          }
-          break;
-
-          case 31: // arglist: arglist ',' error
-          {
-            StepData->CreateErrorArg();
-          }
-          break;
-
-          case 42: // debscop: SCOPE
-          {
-            StepData->AddNewScope();
-          }
-          break;
-
-          case 43: // unid: IDENT
-          {
-            StepData->SetTypeArg(Interface_ParamIdent);
-            StepData->CreateNewArg();
-          }
-          break;
-
-          case 46: // debexp: '/'
-          {
-            StepData->RecordListStart();
-          }
-          break;
-
-          case 47: // finscop: ENDSCOPE
-          {
-            StepData->FinalOfScope();
-          }
-          break;
-
-          case 48: // finscop: ENDSCOPE debexp export '/'
-          {
-            printf("***  Warning : Export List not yet processed\n");
-            StepData->RecordNewEntity();
-            StepData->FinalOfScope();
-          }
-          break;
-
-          case 49: // entlab: ENTITY
-          {
-            StepData->RecordIdent();
-          }
-          break;
-
-          case 50: // enttype: TYPE
-          {
-            StepData->RecordType();
-          }
-          break;
-
-          default:
             break;
+
+            case 16: // endhead: DATA
+            {
+              StepData->FinalOfHead();
+            }
+            break;
+
+            case 17: // listype: TYPE
+            {
+              StepData->RecordTypeText();
+            }
+            break;
+
+            case 18: // deblist: '('
+            {
+              StepData->RecordListStart();
+            }
+            break;
+
+            case 19: // finlist: ')'
+            {
+              if (StepData->GetModePrint() > 0)
+              {
+                printf("Record no : %d -- ", StepData->GetNbRecord() + 1);
+                StepData->PrintCurrentRecord();
+              }
+              StepData->RecordNewEntity();
+              yyerrstatus_ = 0;
+            }
+            break;
+
+            case 22: // arglist: IDENT
+            {
+              StepData->SetTypeArg(Interface_ParamIdent);
+              StepData->CreateNewArg();
+            }
+            break;
+
+            case 23: // arglist: QUID
+            {
+              StepData->CreateNewArg();
+            }
+            break;
+
+            case 24: // arglist: listarg
+            {
+              StepData->CreateNewArg();
+            }
+            break;
+
+            case 25: // arglist: listype listarg
+            {
+              StepData->CreateNewArg();
+            }
+            break;
+
+            case 26: // arglist: error
+            {
+              StepData->CreateErrorArg();
+            }
+            break;
+
+            case 27: // arglist: arglist ',' IDENT
+            {
+              StepData->SetTypeArg(Interface_ParamIdent);
+              StepData->CreateNewArg();
+            }
+            break;
+
+            case 28: // arglist: arglist ',' QUID
+            {
+              StepData->CreateNewArg();
+            }
+            break;
+
+            case 29: // arglist: arglist ',' listarg
+            {
+              StepData->CreateNewArg();
+            }
+            break;
+
+            case 30: // arglist: arglist ',' listype listarg
+            {
+              StepData->CreateNewArg();
+            }
+            break;
+
+            case 31: // arglist: arglist ',' error
+            {
+              StepData->CreateErrorArg();
+            }
+            break;
+
+            case 42: // debscop: SCOPE
+            {
+              StepData->AddNewScope();
+            }
+            break;
+
+            case 43: // unid: IDENT
+            {
+              StepData->SetTypeArg(Interface_ParamIdent);
+              StepData->CreateNewArg();
+            }
+            break;
+
+            case 46: // debexp: '/'
+            {
+              StepData->RecordListStart();
+            }
+            break;
+
+            case 47: // finscop: ENDSCOPE
+            {
+              StepData->FinalOfScope();
+            }
+            break;
+
+            case 48: // finscop: ENDSCOPE debexp export '/'
+            {
+              printf("***  Warning : Export List not yet processed\n");
+              StepData->RecordNewEntity();
+              StepData->FinalOfScope();
+            }
+            break;
+
+            case 49: // entlab: ENTITY
+            {
+              StepData->RecordIdent();
+            }
+            break;
+
+            case 50: // enttype: TYPE
+            {
+              StepData->RecordType();
+            }
+            break;
+
+            default:
+              break;
+          }
         }
-      }
 #if YY_EXCEPTIONS
       catch (const syntax_error& yyexc)
       {
@@ -743,7 +743,7 @@ int parser::parse()
         yy_destroy_("Error: discarding", yyla);
         yyla.clear();
       }
-    }
+      }
 
     // Else will try to reuse lookahead token after shifting the error token.
     goto yyerrlab1;
@@ -771,27 +771,27 @@ int parser::parse()
     yyerrstatus_ = 3; // Each real token shifted decrements this.
     // Pop stack until we find a state that shifts the error token.
     for (;;)
-    {
-      yyn = yypact_[+yystack_[0].state];
-      if (!yy_pact_value_is_default_(yyn))
       {
-        yyn += symbol_kind::S_YYerror;
-        if (0 <= yyn && yyn <= yylast_ && yycheck_[yyn] == symbol_kind::S_YYerror)
+        yyn = yypact_[+yystack_[0].state];
+        if (!yy_pact_value_is_default_(yyn))
         {
-          yyn = yytable_[yyn];
-          if (0 < yyn)
-            break;
+          yyn += symbol_kind::S_YYerror;
+          if (0 <= yyn && yyn <= yylast_ && yycheck_[yyn] == symbol_kind::S_YYerror)
+          {
+            yyn = yytable_[yyn];
+            if (0 < yyn)
+              break;
+          }
         }
+
+        // Pop the current state because it cannot handle the error token.
+        if (yystack_.size() == 1)
+          YYABORT;
+
+        yy_destroy_("Error: popping", yystack_[0]);
+        yypop_();
+        YY_STACK_PRINT();
       }
-
-      // Pop the current state because it cannot handle the error token.
-      if (yystack_.size() == 1)
-        YYABORT;
-
-      yy_destroy_("Error: popping", yystack_[0]);
-      yypop_();
-      YY_STACK_PRINT();
-    }
     {
       stack_symbol_type error_token;
 
@@ -851,343 +851,344 @@ int parser::parse()
     throw;
   }
 #endif // YY_EXCEPTIONS
-}
+  }
 
-void parser::error(const syntax_error& yyexc)
-{
-  error(yyexc.what());
-}
-
-/* Return YYSTR after stripping away unnecessary quotes and
-   backslashes, so that it's suitable for yyerror.  The heuristic is
-   that double-quoting is unnecessary unless the string contains an
-   apostrophe, a comma, or backslash (other than backslash-backslash).
-   YYSTR is taken from yytname.  */
-std::string parser::yytnamerr_(const char* yystr)
-{
-  if (*yystr == '"')
+  void parser::error(const syntax_error& yyexc)
   {
-    std::string yyr;
-    char const* yyp = yystr;
+    error(yyexc.what());
+  }
 
-    for (;;)
-      switch (*++yyp)
-      {
-        case '\'':
-        case ',':
-          goto do_not_strip_quotes;
+  /* Return YYSTR after stripping away unnecessary quotes and
+     backslashes, so that it's suitable for yyerror.  The heuristic is
+     that double-quoting is unnecessary unless the string contains an
+     apostrophe, a comma, or backslash (other than backslash-backslash).
+     YYSTR is taken from yytname.  */
+  std::string parser::yytnamerr_(const char* yystr)
+  {
+    if (*yystr == '"')
+    {
+      std::string yyr;
+      char const* yyp = yystr;
 
-        case '\\':
-          if (*++yyp != '\\')
+      for (;;)
+        switch (*++yyp)
+        {
+          case '\'':
+          case ',':
             goto do_not_strip_quotes;
+
+          case '\\':
+            if (*++yyp != '\\')
+              goto do_not_strip_quotes;
+            else
+              goto append;
+
+          append:
+          default:
+            yyr += *yyp;
+            break;
+
+          case '"':
+            return yyr;
+        }
+    do_not_strip_quotes:;
+    }
+
+    return yystr;
+  }
+
+  std::string parser::symbol_name(symbol_kind_type yysymbol)
+  {
+    return yytnamerr_(yytname_[yysymbol]);
+  }
+
+  // parser::context.
+  parser::context::context(const parser& yyparser, const symbol_type& yyla)
+      : yyparser_(yyparser),
+        yyla_(yyla)
+  {
+  }
+
+  int parser::context::expected_tokens(symbol_kind_type yyarg[], int yyargn) const
+  {
+    // Actual number of expected tokens
+    int yycount = 0;
+
+    const int yyn = yypact_[+yyparser_.yystack_[0].state];
+    if (!yy_pact_value_is_default_(yyn))
+    {
+      /* Start YYX at -YYN if negative to avoid negative indexes in
+         YYCHECK.  In other words, skip the first -YYN actions for
+         this state because they are default actions.  */
+      const int yyxbegin = yyn < 0 ? -yyn : 0;
+      // Stay within bounds of both yycheck and yytname.
+      const int yychecklim = yylast_ - yyn + 1;
+      const int yyxend     = yychecklim < YYNTOKENS ? yychecklim : YYNTOKENS;
+      for (int yyx = yyxbegin; yyx < yyxend; ++yyx)
+        if (yycheck_[yyx + yyn] == yyx && yyx != symbol_kind::S_YYerror
+            && !yy_table_value_is_error_(yytable_[yyx + yyn]))
+        {
+          if (!yyarg)
+            ++yycount;
+          else if (yycount == yyargn)
+            return 0;
           else
-            goto append;
-
-        append:
-        default:
-          yyr += *yyp;
-          break;
-
-        case '"':
-          return yyr;
+            yyarg[yycount++] = YY_CAST(symbol_kind_type, yyx);
+        }
       }
-  do_not_strip_quotes:;
+
+      if (yyarg && yycount == 0 && 0 < yyargn)
+        yyarg[0] = symbol_kind::S_YYEMPTY;
+      return yycount;
   }
 
-  return yystr;
-}
-
-std::string parser::symbol_name(symbol_kind_type yysymbol)
-{
-  return yytnamerr_(yytname_[yysymbol]);
-}
-
-// parser::context.
-parser::context::context(const parser& yyparser, const symbol_type& yyla)
-    : yyparser_(yyparser),
-      yyla_(yyla)
-{
-}
-
-int parser::context::expected_tokens(symbol_kind_type yyarg[], int yyargn) const
-{
-  // Actual number of expected tokens
-  int yycount = 0;
-
-  const int yyn = yypact_[+yyparser_.yystack_[0].state];
-  if (!yy_pact_value_is_default_(yyn))
+  int parser::yy_syntax_error_arguments_(const context&   yyctx,
+                                         symbol_kind_type yyarg[],
+                                         int              yyargn) const
   {
-    /* Start YYX at -YYN if negative to avoid negative indexes in
-       YYCHECK.  In other words, skip the first -YYN actions for
-       this state because they are default actions.  */
-    const int yyxbegin = yyn < 0 ? -yyn : 0;
-    // Stay within bounds of both yycheck and yytname.
-    const int yychecklim = yylast_ - yyn + 1;
-    const int yyxend     = yychecklim < YYNTOKENS ? yychecklim : YYNTOKENS;
-    for (int yyx = yyxbegin; yyx < yyxend; ++yyx)
-      if (yycheck_[yyx + yyn] == yyx && yyx != symbol_kind::S_YYerror
-          && !yy_table_value_is_error_(yytable_[yyx + yyn]))
-      {
-        if (!yyarg)
-          ++yycount;
-        else if (yycount == yyargn)
-          return 0;
-        else
-          yyarg[yycount++] = YY_CAST(symbol_kind_type, yyx);
+    /* There are many possibilities here to consider:
+       - If this state is a consistent state with a default action, then
+         the only way this function was invoked is if the default action
+         is an error action.  In that case, don't check for expected
+         tokens because there are none.
+       - The only way there can be no lookahead present (in yyla) is
+         if this state is a consistent state with a default action.
+         Thus, detecting the absence of a lookahead is sufficient to
+         determine that there is no unexpected or expected token to
+         report.  In that case, just report a simple "syntax error".
+       - Don't assume there isn't a lookahead just because this state is
+         a consistent state with a default action.  There might have
+         been a previous inconsistent state, consistent state with a
+         non-default action, or user semantic action that manipulated
+         yyla.  (However, yyla is currently not documented for users.)
+       - Of course, the expected token list depends on states to have
+         correct lookahead information, and it depends on the parser not
+         to perform extra reductions after fetching a lookahead from the
+         scanner and before detecting a syntax error.  Thus, state merging
+         (from LALR or IELR) and default reductions corrupt the expected
+         token list.  However, the list is correct for canonical LR with
+         one exception: it will still contain any token that will not be
+         accepted due to an error action in a later state.
+    */
+
+    if (!yyctx.lookahead().empty())
+    {
+      if (yyarg)
+        yyarg[0] = yyctx.token();
+      int yyn = yyctx.expected_tokens(yyarg ? yyarg + 1 : yyarg, yyargn - 1);
+      return yyn + 1;
       }
+      return 0;
   }
 
-  if (yyarg && yycount == 0 && 0 < yyargn)
-    yyarg[0] = symbol_kind::S_YYEMPTY;
-  return yycount;
-}
-
-int parser::yy_syntax_error_arguments_(const context&   yyctx,
-                                       symbol_kind_type yyarg[],
-                                       int              yyargn) const
-{
-  /* There are many possibilities here to consider:
-     - If this state is a consistent state with a default action, then
-       the only way this function was invoked is if the default action
-       is an error action.  In that case, don't check for expected
-       tokens because there are none.
-     - The only way there can be no lookahead present (in yyla) is
-       if this state is a consistent state with a default action.
-       Thus, detecting the absence of a lookahead is sufficient to
-       determine that there is no unexpected or expected token to
-       report.  In that case, just report a simple "syntax error".
-     - Don't assume there isn't a lookahead just because this state is
-       a consistent state with a default action.  There might have
-       been a previous inconsistent state, consistent state with a
-       non-default action, or user semantic action that manipulated
-       yyla.  (However, yyla is currently not documented for users.)
-     - Of course, the expected token list depends on states to have
-       correct lookahead information, and it depends on the parser not
-       to perform extra reductions after fetching a lookahead from the
-       scanner and before detecting a syntax error.  Thus, state merging
-       (from LALR or IELR) and default reductions corrupt the expected
-       token list.  However, the list is correct for canonical LR with
-       one exception: it will still contain any token that will not be
-       accepted due to an error action in a later state.
-  */
-
-  if (!yyctx.lookahead().empty())
+  // Generate an error message.
+  std::string parser::yysyntax_error_(const context& yyctx) const
   {
-    if (yyarg)
-      yyarg[0] = yyctx.token();
-    int yyn = yyctx.expected_tokens(yyarg ? yyarg + 1 : yyarg, yyargn - 1);
-    return yyn + 1;
-  }
-  return 0;
-}
+    // Its maximum.
+    enum
+    {
+      YYARGS_MAX = 5
+    };
 
-// Generate an error message.
-std::string parser::yysyntax_error_(const context& yyctx) const
-{
-  // Its maximum.
-  enum
-  {
-    YYARGS_MAX = 5
-  };
+    // Arguments of yyformat.
+    symbol_kind_type yyarg[YYARGS_MAX];
+    int              yycount = yy_syntax_error_arguments_(yyctx, yyarg, YYARGS_MAX);
 
-  // Arguments of yyformat.
-  symbol_kind_type yyarg[YYARGS_MAX];
-  int              yycount = yy_syntax_error_arguments_(yyctx, yyarg, YYARGS_MAX);
-
-  char const* yyformat = YY_NULLPTR;
-  switch (yycount)
-  {
+    char const* yyformat = YY_NULLPTR;
+    switch (yycount)
+    {
 #define YYCASE_(N, S)                                                                              \
   case N:                                                                                          \
     yyformat = S;                                                                                  \
     break
-    default: // Avoid compiler warnings.
-      YYCASE_(0, YY_("syntax error"));
-      YYCASE_(1, YY_("syntax error, unexpected %s"));
-      YYCASE_(2, YY_("syntax error, unexpected %s, expecting %s"));
-      YYCASE_(3, YY_("syntax error, unexpected %s, expecting %s or %s"));
-      YYCASE_(4, YY_("syntax error, unexpected %s, expecting %s or %s or %s"));
-      YYCASE_(5, YY_("syntax error, unexpected %s, expecting %s or %s or %s or %s"));
+      default: // Avoid compiler warnings.
+        YYCASE_(0, YY_("syntax error"));
+        YYCASE_(1, YY_("syntax error, unexpected %s"));
+        YYCASE_(2, YY_("syntax error, unexpected %s, expecting %s"));
+        YYCASE_(3, YY_("syntax error, unexpected %s, expecting %s or %s"));
+        YYCASE_(4, YY_("syntax error, unexpected %s, expecting %s or %s or %s"));
+        YYCASE_(5, YY_("syntax error, unexpected %s, expecting %s or %s or %s or %s"));
 #undef YYCASE_
+    }
+
+    std::string yyres;
+    // Argument number.
+    std::ptrdiff_t yyi = 0;
+    for (char const* yyp = yyformat; *yyp; ++yyp)
+      if (yyp[0] == '%' && yyp[1] == 's' && yyi < yycount)
+      {
+        yyres += symbol_name(yyarg[yyi++]);
+        ++yyp;
+      }
+      else
+        yyres += *yyp;
+    return yyres;
   }
 
-  std::string yyres;
-  // Argument number.
-  std::ptrdiff_t yyi = 0;
-  for (char const* yyp = yyformat; *yyp; ++yyp)
-    if (yyp[0] == '%' && yyp[1] == 's' && yyi < yycount)
-    {
-      yyres += symbol_name(yyarg[yyi++]);
-      ++yyp;
-    }
-    else
-      yyres += *yyp;
-  return yyres;
-}
+  const signed char parser::yypact_ninf_ = -29;
 
-const signed char parser::yypact_ninf_ = -29;
+  const signed char parser::yytable_ninf_ = -9;
 
-const signed char parser::yytable_ninf_ = -9;
+  const signed char parser::yypact_[] = {
+    10,  12, -29, -29, -29, 31,  28,  -29, -29, 22,  -29, 42,  -29, 14,  -29, 55,  22,  -29,
+    -29, 1,  25,  -29, -29, 44,  -29, 36,  55,  -29, -29, -29, -29, -29, 14,  -29, -29, 35,
+    -29, 60, 59,  -29, -1,  47,  -29, 16,  -29, -29, -29, 51,  46,  54,  14,  61,  -29, -29,
+    -29, 14, -29, -5,  14,  -29, 43,  54,  -3,  -29, 50,  -29, -29, -29, 14,  -29, -29, 57,
+    -3,  52, -29, 56,  -29, -29, -29, -15, 53,  -29, -29, 57,  -29, -29, -29};
 
-const signed char parser::yypact_[] = {
-  10,  12, -29, -29, -29, 31,  28,  -29, -29, 22,  -29, 42,  -29, 14,  -29, 55,  22,  -29,
-  -29, 1,  25,  -29, -29, 44,  -29, 36,  55,  -29, -29, -29, -29, -29, 14,  -29, -29, 35,
-  -29, 60, 59,  -29, -1,  47,  -29, 16,  -29, -29, -29, 51,  46,  54,  14,  61,  -29, -29,
-  -29, 14, -29, -5,  14,  -29, 43,  54,  -3,  -29, 50,  -29, -29, -29, 14,  -29, -29, 57,
-  -3,  52, -29, 56,  -29, -29, -29, -15, 53,  -29, -29, 57,  -29, -29, -29};
+  const signed char parser::yydefact_[] = {
+    0,  0,  9,  10, 11, 0,  0,  1,  15, 0,  50, 0,  12, 0, 16, 0,  0,  13, 18, 0,  0,  37,
+    49, 0,  32, 0,  0,  26, 17, 22, 23, 19, 0,  20, 24, 0, 14, 37, 0,  33, 0,  0,  25, 0,
+    21, 7,  42, 0,  0,  0,  0,  0,  31, 27, 28, 0,  29, 0, 0,  34, 47, 0,  0,  40, 4,  6,
+    30, 41, 0,  38, 46, 0,  0,  0,  2,  5,  39, 43, 44, 0, 0,  36, 3,  0,  48, 35, 45};
 
-const signed char parser::yydefact_[] = {
-  0,  0,  9,  10, 11, 0,  0,  1,  15, 0,  50, 0,  12, 0, 16, 0,  0,  13, 18, 0,  0,  37,
-  49, 0,  32, 0,  0,  26, 17, 22, 23, 19, 0,  20, 24, 0, 14, 37, 0,  33, 0,  0,  25, 0,
-  21, 7,  42, 0,  0,  0,  0,  0,  31, 27, 28, 0,  29, 0, 0,  34, 47, 0,  0,  40, 4,  6,
-  30, 41, 0,  38, 46, 0,  0,  0,  2,  5,  39, 43, 44, 0, 0,  36, 3,  0,  48, 35, 45};
+  const signed char parser::yypgoto_[] = {-29, -29, -29, -29, -29, -29, -29, -29, 64,
+                                          62,  29,  -29, 45,  -18, -29, -23, -19, -29,
+                                          -28, -29, -4,  -29, -29, 20,  -29, -6};
 
-const signed char parser::yypgoto_[] = {-29, -29, -29, -29, -29, -29, -29, -29, 64,
-                                        62,  29,  -29, 45,  -18, -29, -23, -19, -29,
-                                        -28, -29, -4,  -29, -29, 20,  -29, -6};
+  const signed char parser::yydefgoto_[] = {0,  75, 65, 2,  3,  4,  5,  11, 12, 15, 32, 19, 33,
+                                            20, 35, 23, 24, 57, 48, 49, 78, 79, 71, 62, 25, 50};
 
-const signed char parser::yydefgoto_[] = {0,  75, 65, 2,  3,  4,  5,  11, 12, 15, 32, 19, 33,
-                                          20, 35, 23, 24, 57, 48, 49, 78, 79, 71, 62, 25, 50};
+  const signed char parser::yytable_[] = {
+    13, 34, 27, 41, 39, 13, 10, 46, 10, 83, 10, 84, 28, 1,  42, 29, 6,  52, 67, 47, 30,
+    47, 39, 18, 31, 56, 61, 28, 14, 8,  53, 7,  63, 9,  73, 54, 18, 66, 18, 10, 69, 58,
+    39, 8,  80, 37, 36, 16, 21, 38, 76, 68, 51, 10, 22, 21, 21, 22, 31, 43, -8, 40, 10,
+    60, 22, 22, 45, 59, 64, 70, 74, 77, 55, 81, 85, 17, 82, 0,  26, 86, 44, 72};
 
-const signed char parser::yytable_[] = {
-  13, 34, 27, 41, 39, 13, 10, 46, 10, 83, 10, 84, 28, 1,  42, 29, 6,  52, 67, 47, 30,
-  47, 39, 18, 31, 56, 61, 28, 14, 8,  53, 7,  63, 9,  73, 54, 18, 66, 18, 10, 69, 58,
-  39, 8,  80, 37, 36, 16, 21, 38, 76, 68, 51, 10, 22, 21, 21, 22, 31, 43, -8, 40, 10,
-  60, 22, 22, 45, 59, 64, 70, 74, 77, 55, 81, 85, 17, 82, 0,  26, 86, 44, 72};
+  const signed char parser::yycheck_[] = {
+    6,  19, 1,  26, 23, 11, 11, 8,  11, 24, 11, 26, 11, 3,  32, 14, 4,  1,  23, 22, 19,
+    22, 41, 22, 23, 43, 49, 11, 6,  1,  14, 0,  50, 5,  62, 19, 22, 55, 22, 11, 58, 47,
+    61, 1,  72, 1,  21, 5,  1,  5,  68, 57, 5,  11, 10, 1,  1,  10, 23, 24, 0,  25, 11,
+    9,  10, 10, 7,  21, 7,  26, 20, 14, 43, 21, 21, 11, 20, -1, 16, 83, 35, 61};
 
-const signed char parser::yycheck_[] = {
-  6,  19, 1,  26, 23, 11, 11, 8,  11, 24, 11, 26, 11, 3,  32, 14, 4,  1,  23, 22, 19,
-  22, 41, 22, 23, 43, 49, 11, 6,  1,  14, 0,  50, 5,  62, 19, 22, 55, 22, 11, 58, 47,
-  61, 1,  72, 1,  21, 5,  1,  5,  68, 57, 5,  11, 10, 1,  1,  10, 23, 24, 0,  25, 11,
-  9,  10, 10, 7,  21, 7,  26, 20, 14, 43, 21, 21, 11, 20, -1, 16, 83, 35, 61};
+  const signed char parser::yystos_[] = {
+    0,  3,  30, 31, 32, 33, 4,  0,  1,  5,  11, 34, 35, 52, 6,  36, 5,  35, 22, 38, 40, 1,
+    10, 42, 43, 51, 36, 1,  11, 14, 19, 23, 37, 39, 40, 41, 21, 1,  5,  43, 25, 42, 40, 24,
+    39, 7,  8,  22, 45, 46, 52, 5,  1,  14, 19, 37, 40, 44, 52, 21, 9,  42, 50, 40, 7,  29,
+    40, 23, 52, 40, 26, 49, 50, 45, 20, 28, 40, 14, 47, 48, 45, 21, 20, 24, 26, 21, 47};
 
-const signed char parser::yystos_[] = {
-  0,  3,  30, 31, 32, 33, 4,  0,  1,  5,  11, 34, 35, 52, 6,  36, 5,  35, 22, 38, 40, 1,
-  10, 42, 43, 51, 36, 1,  11, 14, 19, 23, 37, 39, 40, 41, 21, 1,  5,  43, 25, 42, 40, 24,
-  39, 7,  8,  22, 45, 46, 52, 5,  1,  14, 19, 37, 40, 44, 52, 21, 9,  42, 50, 40, 7,  29,
-  40, 23, 52, 40, 26, 49, 50, 45, 20, 28, 40, 14, 47, 48, 45, 21, 20, 24, 26, 21, 47};
+  const signed char parser::yyr1_[] = {0,  27, 28, 28, 29, 29, 30, 31, 32, 33, 33, 33, 34,
+                                       34, 35, 35, 36, 37, 38, 39, 40, 40, 41, 41, 41, 41,
+                                       41, 41, 41, 41, 41, 41, 42, 42, 43, 43, 43, 43, 44,
+                                       44, 45, 45, 46, 47, 48, 48, 49, 50, 50, 51, 52};
 
-const signed char parser::yyr1_[] = {0,  27, 28, 28, 29, 29, 30, 31, 32, 33, 33, 33, 34,
-                                     34, 35, 35, 36, 37, 38, 39, 40, 40, 41, 41, 41, 41,
-                                     41, 41, 41, 41, 41, 41, 42, 42, 43, 43, 43, 43, 44,
-                                     44, 45, 45, 46, 47, 48, 48, 49, 50, 50, 51, 52};
-
-const signed char parser::yyr2_[] = {0, 2, 1, 2, 1, 2, 8, 7, 6, 1, 1, 1, 1, 2, 3, 1, 1,
-                                     1, 1, 1, 2, 3, 1, 1, 1, 2, 1, 3, 3, 3, 4, 3, 1, 2,
-                                     4, 7, 6, 1, 2, 3, 2, 3, 1, 1, 1, 3, 1, 1, 4, 1, 1};
+  const signed char parser::yyr2_[] = {0, 2, 1, 2, 1, 2, 8, 7, 6, 1, 1, 1, 1, 2, 3, 1, 1,
+                                       1, 1, 1, 2, 3, 1, 1, 1, 2, 1, 3, 3, 3, 4, 3, 1, 2,
+                                       4, 7, 6, 1, 2, 3, 2, 3, 1, 1, 1, 3, 1, 1, 4, 1, 1};
 
 #if YYDEBUG || 1
-// YYTNAME[SYMBOL-NUM] -- String name of the symbol SYMBOL-NUM.
-// First, the terminals, then, starting at \a YYNTOKENS, nonterminals.
-const char* const parser::yytname_[] = {"\"end of file\"",
-                                        "error",
-                                        "\"invalid token\"",
-                                        "STEP",
-                                        "HEADER",
-                                        "ENDSEC",
-                                        "DATA",
-                                        "ENDSTEP",
-                                        "SCOPE",
-                                        "ENDSCOPE",
-                                        "ENTITY",
-                                        "TYPE",
-                                        "INTEGER",
-                                        "FLOAT",
-                                        "IDENT",
-                                        "TEXT",
-                                        "NONDEF",
-                                        "ENUM",
-                                        "HEXA",
-                                        "QUID",
-                                        "' '",
-                                        "';'",
-                                        "'('",
-                                        "')'",
-                                        "','",
-                                        "'='",
-                                        "'/'",
-                                        "$accept",
-                                        "finvide",
-                                        "finstep",
-                                        "stepf1",
-                                        "stepf2",
-                                        "stepf3",
-                                        "stepf",
-                                        "headl",
-                                        "headent",
-                                        "endhead",
-                                        "listype",
-                                        "deblist",
-                                        "finlist",
-                                        "listarg",
-                                        "arglist",
-                                        "model",
-                                        "bloc",
-                                        "plex",
-                                        "unent",
-                                        "debscop",
-                                        "unid",
-                                        "export",
-                                        "debexp",
-                                        "finscop",
-                                        "entlab",
-                                        "enttype",
-                                        YY_NULLPTR};
+  // YYTNAME[SYMBOL-NUM] -- String name of the symbol SYMBOL-NUM.
+  // First, the terminals, then, starting at \a YYNTOKENS, nonterminals.
+  const char* const parser::yytname_[] = {"\"end of file\"",
+                                          "error",
+                                          "\"invalid token\"",
+                                          "STEP",
+                                          "HEADER",
+                                          "ENDSEC",
+                                          "DATA",
+                                          "ENDSTEP",
+                                          "SCOPE",
+                                          "ENDSCOPE",
+                                          "ENTITY",
+                                          "TYPE",
+                                          "INTEGER",
+                                          "FLOAT",
+                                          "IDENT",
+                                          "TEXT",
+                                          "NONDEF",
+                                          "ENUM",
+                                          "HEXA",
+                                          "QUID",
+                                          "' '",
+                                          "';'",
+                                          "'('",
+                                          "')'",
+                                          "','",
+                                          "'='",
+                                          "'/'",
+                                          "$accept",
+                                          "finvide",
+                                          "finstep",
+                                          "stepf1",
+                                          "stepf2",
+                                          "stepf3",
+                                          "stepf",
+                                          "headl",
+                                          "headent",
+                                          "endhead",
+                                          "listype",
+                                          "deblist",
+                                          "finlist",
+                                          "listarg",
+                                          "arglist",
+                                          "model",
+                                          "bloc",
+                                          "plex",
+                                          "unent",
+                                          "debscop",
+                                          "unid",
+                                          "export",
+                                          "debexp",
+                                          "finscop",
+                                          "entlab",
+                                          "enttype",
+                                          YY_NULLPTR};
 #endif
 
 #if YYDEBUG
-const unsigned char parser::yyrline_[] = {
-  0,   110, 110, 111, 112, 113, 114, 115, 116, 117, 117, 117, 120, 121, 123, 124, 126,
-  129, 132, 135, 140, 141, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 155, 156,
-  158, 159, 160, 161, 163, 164, 166, 167, 169, 172, 175, 176, 178, 181, 183, 188, 191};
+  const unsigned char parser::yyrline_[] = {
+    0,   109, 109, 110, 111, 112, 113, 114, 115, 116, 116, 116, 119, 120, 122, 123, 125,
+    128, 131, 134, 139, 140, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 154, 155,
+    157, 158, 159, 160, 162, 163, 165, 166, 168, 171, 174, 175, 177, 180, 182, 187, 190};
 
-void parser::yy_stack_print_() const
-{
-  *yycdebug_ << "Stack now";
-  for (stack_type::const_iterator i = yystack_.begin(), i_end = yystack_.end(); i != i_end; ++i)
-    *yycdebug_ << ' ' << int(i->state);
-  *yycdebug_ << '\n';
-}
+  void parser::yy_stack_print_() const
+  {
+    *yycdebug_ << "Stack now";
+    for (stack_type::const_iterator i = yystack_.begin(), i_end = yystack_.end(); i != i_end; ++i)
+      *yycdebug_ << ' ' << int(i->state);
+    *yycdebug_ << '\n';
+  }
 
-void parser::yy_reduce_print_(int yyrule) const
-{
-  int yylno  = yyrline_[yyrule];
-  int yynrhs = yyr2_[yyrule];
-  // Print the symbols being reduced, and their result.
-  *yycdebug_ << "Reducing stack by rule " << yyrule - 1 << " (line " << yylno << "):\n";
-  // The symbols being reduced.
-  for (int yyi = 0; yyi < yynrhs; yyi++)
-    YY_SYMBOL_PRINT("   $" << yyi + 1 << " =", yystack_[(yynrhs) - (yyi + 1)]);
-}
+  void parser::yy_reduce_print_(int yyrule) const
+  {
+    int yylno  = yyrline_[yyrule];
+    int yynrhs = yyr2_[yyrule];
+    // Print the symbols being reduced, and their result.
+    *yycdebug_ << "Reducing stack by rule " << yyrule - 1 << " (line " << yylno << "):\n";
+    // The symbols being reduced.
+    for (int yyi = 0; yyi < yynrhs; yyi++)
+      YY_SYMBOL_PRINT("   $" << yyi + 1 << " =", yystack_[(yynrhs) - (yyi + 1)]);
+  }
 #endif // YYDEBUG
 
-parser::symbol_kind_type parser::yytranslate_(int t) YY_NOEXCEPT
-{
-  // YYTRANSLATE[TOKEN-NUM] -- Symbol number corresponding to
-  // TOKEN-NUM as returned by yylex.
-  static const signed char translate_table[] = {
-    0, 2, 2, 2,  2,  2,  2, 2, 2, 2, 2, 2, 2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2, 2, 2, 2, 2, 2,
-    2, 2, 2, 2,  20, 2,  2, 2, 2, 2, 2, 2, 22, 23, 2,  2,  24, 2,  2,  26, 2,  2,  2, 2, 2, 2, 2, 2,
-    2, 2, 2, 21, 2,  25, 2, 2, 2, 2, 2, 2, 2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2, 2, 2, 2, 2, 2,
-    2, 2, 2, 2,  2,  2,  2, 2, 2, 2, 2, 2, 2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2, 2, 2, 2, 2, 2,
-    2, 2, 2, 2,  2,  2,  2, 2, 2, 2, 2, 2, 2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2, 2, 2, 2, 2, 2,
-    2, 2, 2, 2,  2,  2,  2, 2, 2, 2, 2, 2, 2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2, 2, 2, 2, 2, 2,
-    2, 2, 2, 2,  2,  2,  2, 2, 2, 2, 2, 2, 2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2, 2, 2, 2, 2, 2,
-    2, 2, 2, 2,  2,  2,  2, 2, 2, 2, 2, 2, 2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2, 2, 2, 2, 2, 2,
-    2, 2, 2, 2,  2,  2,  2, 2, 2, 2, 2, 2, 2,  2,  2,  2,  2,  2,  2,  2,  2,  2,  2, 2, 2, 2, 2, 2,
-    2, 2, 2, 2,  1,  2,  3, 4, 5, 6, 7, 8, 9,  10, 11, 12, 13, 14, 15, 16, 17, 18, 19};
-  // Last valid token kind.
-  const int code_max = 274;
+  parser::symbol_kind_type parser::yytranslate_(int t) YY_NOEXCEPT
+  {
+    // YYTRANSLATE[TOKEN-NUM] -- Symbol number corresponding to
+    // TOKEN-NUM as returned by yylex.
+    static const signed char translate_table[] = {
+      0, 2, 2, 2, 2, 2, 2, 2,  2, 2,  2, 2,  2, 2, 2, 2,  2,  2,  2,  2,  2,  2,  2,  2,  2,
+      2, 2, 2, 2, 2, 2, 2, 20, 2, 2,  2, 2,  2, 2, 2, 22, 23, 2,  2,  24, 2,  2,  26, 2,  2,
+      2, 2, 2, 2, 2, 2, 2, 2,  2, 21, 2, 25, 2, 2, 2, 2,  2,  2,  2,  2,  2,  2,  2,  2,  2,
+      2, 2, 2, 2, 2, 2, 2, 2,  2, 2,  2, 2,  2, 2, 2, 2,  2,  2,  2,  2,  2,  2,  2,  2,  2,
+      2, 2, 2, 2, 2, 2, 2, 2,  2, 2,  2, 2,  2, 2, 2, 2,  2,  2,  2,  2,  2,  2,  2,  2,  2,
+      2, 2, 2, 2, 2, 2, 2, 2,  2, 2,  2, 2,  2, 2, 2, 2,  2,  2,  2,  2,  2,  2,  2,  2,  2,
+      2, 2, 2, 2, 2, 2, 2, 2,  2, 2,  2, 2,  2, 2, 2, 2,  2,  2,  2,  2,  2,  2,  2,  2,  2,
+      2, 2, 2, 2, 2, 2, 2, 2,  2, 2,  2, 2,  2, 2, 2, 2,  2,  2,  2,  2,  2,  2,  2,  2,  2,
+      2, 2, 2, 2, 2, 2, 2, 2,  2, 2,  2, 2,  2, 2, 2, 2,  2,  2,  2,  2,  2,  2,  2,  2,  2,
+      2, 2, 2, 2, 2, 2, 2, 2,  2, 2,  2, 2,  2, 2, 2, 2,  2,  2,  2,  2,  2,  2,  2,  2,  2,
+      2, 2, 2, 2, 2, 2, 1, 2,  3, 4,  5, 6,  7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19};
+    // Last valid token kind.
+    const int code_max = 274;
 
-  if (t <= 0)
-    return symbol_kind::S_YYEOF;
-  else if (t <= code_max)
-    return static_cast<symbol_kind_type>(translate_table[t]);
-  else
-    return symbol_kind::S_YYUNDEF;
-}
+    if (t <= 0)
+      return symbol_kind::S_YYEOF;
+    else if (t <= code_max)
+      return static_cast<symbol_kind_type>(translate_table[t]);
+    else
+      return symbol_kind::S_YYUNDEF;
+  }
 
-} // namespace step
+  } // namespace step
 
 void step::parser::error(const std::string& m)
 {

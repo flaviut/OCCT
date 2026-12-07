@@ -157,30 +157,27 @@ StepFile_ReadData::StepFile_ReadData()
 
 void StepFile_ReadData::CreateNewText(const char* theNewText, int theLenText)
 {
-  // Optimization for most frequent entity, CARTESIAN_POINT
-  if (strcmp(theNewText, TextValue::CartesianPoint) == 0)
+  // Flex can include an embedded NUL in a quoted token; preserve the legacy truncation.
+  if (const auto* anEnd = static_cast<const char*>(memchr(theNewText, '\0', theLenText)))
+  {
+    theLenText = static_cast<int>(anEnd - theNewText);
+  }
+  if (theLenText == sizeof(TextValue::CartesianPoint) - 1
+      && memcmp(theNewText, TextValue::CartesianPoint, theLenText) == 0)
   {
     myResText = TextValue::CartesianPoint;
     return;
   }
-  //  If error argument exists - prepare size to new text value and old result text
-  const int aLength = (myErrorArg) ? theLenText + (int)strlen(myResText) : theLenText;
 
-  const char* anOldResText = myResText;
-
-  char* aNewResText = static_cast<char*>(myTextAlloc.AllocateOptimal(aLength + 1));
-
-  // If error argument exists - append new text to old result text
-  // Else create new result text
-  if (myErrorArg)
+  const size_t anOldLength = myErrorArg ? strlen(myResText) : 0;
+  char* aText = static_cast<char*>(myTextAlloc.AllocateOptimal(anOldLength + theLenText + 1));
+  if (anOldLength != 0)
   {
-    strcpy(aNewResText, anOldResText);
-    strcpy(aNewResText + (int)strlen(anOldResText), theNewText);
-    myResText = aNewResText;
-    return;
+    memcpy(aText, myResText, anOldLength);
   }
-  strcpy(aNewResText, theNewText);
-  myResText = aNewResText;
+  memcpy(aText + anOldLength, theNewText, theLenText);
+  aText[anOldLength + theLenText] = '\0';
+  myResText                       = aText;
 }
 
 //=================================================================================================
