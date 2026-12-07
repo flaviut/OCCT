@@ -138,17 +138,29 @@ private:
   //! Creation of grid of parametric points
   Standard_EXPORT void BuildGrid(const gp_Pnt& thePoint);
 
-  const Extrema_POnSurfParams& EdgeInterior(Extrema_ElementType          theType,
-                                            const Extrema_POnSurfParams& theStart,
-                                            const Extrema_POnSurfParams& theEnd,
-                                            const gp_Pnt&                thePoint,
-                                            double                       theLengthSq);
+  static const Extrema_POnSurfParams& EdgeInterior(Extrema_ElementType          theType,
+                                                   const Extrema_POnSurfParams& theStart,
+                                                   const Extrema_POnSurfParams& theEnd,
+                                                   const gp_Pnt&                thePoint,
+                                                   double                       theLengthSq,
+                                                   const Adaptor3d_Surface&     theSurface,
+                                                   Extrema_POnSurfParams&       theScratch);
 
   template <Extrema_ElementType Type>
-  const Extrema_POnSurfParams& EdgeSeed(const Extrema_POnSurfParams& theStart,
-                                        const Extrema_POnSurfParams& theEnd,
-                                        const gp_Pnt&                thePoint,
-                                        double                       theTol);
+  static const Extrema_POnSurfParams& EdgeSeed(const Extrema_POnSurfParams& theStart,
+                                               const Extrema_POnSurfParams& theEnd,
+                                               const gp_Pnt&                thePoint,
+                                               double                       theTol,
+                                               const Adaptor3d_Surface&     theSurface,
+                                               Extrema_POnSurfParams&       theScratch);
+
+  void BuildRows(const gp_Pnt&            thePoint,
+                 const Adaptor3d_Surface& theSurface,
+                 int                      theFirst,
+                 int                      theLast,
+                 Extrema_POnSurfParams*   theUEdges,
+                 Extrema_POnSurfParams*   theVEdges,
+                 Extrema_POnSurfParams&   theScratch);
 
 private:
   // disallow copies

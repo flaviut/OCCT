@@ -44,6 +44,8 @@
 #include <Geom_BSplineCurve.hxx>
 #include <Geom_BSplineSurface.hxx>
 #include <Geom_OffsetSurface.hxx>
+#include <GeomAdaptor_Surface.hxx>
+#include <OSD_ThreadPool.hxx>
 #include <gp_Pnt.hxx>
 #include <math_FunctionSetRoot.hxx>
 #include <math_NewtonFunctionSetRoot.hxx>
@@ -53,6 +55,10 @@
 #include <StdFail_NotDone.hxx>
 #include <Standard_Integer.hxx>
 #include <NCollection_Array2.hxx>
+#include <Standard_ProgramError.hxx>
+
+#include <algorithm>
+#include <vector>
 
 // IMPLEMENT_HARRAY1(Extrema_HArray1OfSphere)
 class Bnd_SphereUBTreeSelector : public NCollection_UBTree<int, Bnd_Sphere>::Selector
@@ -466,7 +472,9 @@ const Extrema_POnSurfParams& Extrema_GenExtPS::EdgeInterior(Extrema_ElementType 
                                                             const Extrema_POnSurfParams& theStart,
                                                             const Extrema_POnSurfParams& theEnd,
                                                             const gp_Pnt&                thePoint,
-                                                            double theLengthSq)
+                                                            double                   theLengthSq,
+                                                            const Adaptor3d_Surface& theSurface,
+                                                            Extrema_POnSurfParams&   theScratch)
 {
   const gp_XYZ aDelta = thePoint.XYZ() - theStart.Value().XYZ();
   const gp_XYZ anEdge = theEnd.Value().XYZ() - theStart.Value().XYZ();
@@ -486,11 +494,11 @@ const Extrema_POnSurfParams& Extrema_GenExtPS::EdgeInterior(Extrema_ElementType 
 
   int anIndexU, anIndexV;
   theStart.GetIndices(anIndexU, anIndexV);
-  myGridParam.SetParameters(aU, aV, myS->Value(aU, aV));
-  myGridParam.SetElementType(theType);
-  myGridParam.SetSqrDistance(thePoint.SquareDistance(myGridParam.Value()));
-  myGridParam.SetIndices(anIndexU, anIndexV);
-  return myGridParam;
+  theScratch.SetParameters(aU, aV, theSurface.Value(aU, aV));
+  theScratch.SetElementType(theType);
+  theScratch.SetSqrDistance(thePoint.SquareDistance(theScratch.Value()));
+  theScratch.SetIndices(anIndexU, anIndexV);
+  return theScratch;
 }
 
 // Keep the endpoint tests in the grid loop; only an interior seed evaluates the surface.
@@ -499,7 +507,9 @@ inline const Extrema_POnSurfParams& Extrema_GenExtPS::EdgeSeed(
   const Extrema_POnSurfParams& theStart,
   const Extrema_POnSurfParams& theEnd,
   const gp_Pnt&                thePoint,
-  double                       theTol)
+  double                       theTol,
+  const Adaptor3d_Surface&     theSurface,
+  Extrema_POnSurfParams&       theScratch)
 {
   const double aLengthSq = theStart.Value().SquareDistance(theEnd.Value());
   if (aLengthSq <= theTol)
@@ -514,7 +524,7 @@ inline const Extrema_POnSurfParams& Extrema_GenExtPS::EdgeSeed(
     return aStartDist > anEndDist ? theEnd : theStart;
   }
 
-  return EdgeInterior(Type, theStart, theEnd, thePoint, aLengthSq);
+  return EdgeInterior(Type, theStart, theEnd, thePoint, aLengthSq, theSurface, theScratch);
 }
 
 void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
@@ -614,128 +624,198 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
     }
   }
 
-  // For search of minimum compute distances to mesh.
-  if (myFlag == Extrema_ExtFlag_MIN || myFlag == Extrema_ExtFlag_MINMAX)
+  if (myFlag != Extrema_ExtFlag_MIN && myFlag != Extrema_ExtFlag_MINMAX)
   {
-    // This is the tolerance of difference of squared values.
-    // No need to set it too small.
-    const double aDiffTol = mytolu + mytolv;
+    return;
+  }
 
-    // Step 2. Compute distances to edges.
-    // Assume UEdge(i, j) = { Point(i, j); Point(i + 1, j    ) }
-    // Assume VEdge(i, j) = { Point(i, j); Point(i,     j + 1) }
-    // Step 3. Compute distances to faces.
-    // Assume myFacePntParams(i, j) =
-    // { Point(i, j); Point(i + 1, j); Point(i + 1, j + 1); Point(i, j + 1) }
-    //   Or
-    // { UEdge(i, j); VEdge(i + 1, j); UEdge(i, j + 1); VEdge(i, j) }
-    // Each face row needs one U-edge row and two adjacent V-edge rows.
-    auto fillRow = [&](const Extrema_POnSurfParams* thePoints, Extrema_POnSurfParams* theEdges) {
-      for (int NoV = 1; NoV < myvsample; ++NoV)
-      {
-        theEdges[NoV - 1] =
-          EdgeSeed<Extrema_VIsoEdge>(thePoints[NoV], thePoints[NoV + 1], thePoint, aDiffTol);
-      }
-    };
-    auto* aUEdges = myUEdgePntParams.Data();
-    auto* aVPrev  = myVEdgePntParams.Data();
-    auto* aVNext  = aVPrev + myVEdgePntParams.NbColumns();
-    fillRow(aPoints + aPointStride, aVPrev);
-
-    double aSqrDist01;
-    double aDiffDist;
-    bool   isOut;
-
-    for (int NoU = 1; NoU < myusample; NoU++)
+  // Custom evaluators may share state even across adaptor copies.
+  const auto buildParallel = [&] {
+    const int aRows = myusample - 1;
+    if (aRows < 24 || size_t(aRows) * (myvsample - 1) < 8192
+        || !occ::is_instance<GeomAdaptor_Surface>(myS))
     {
-      const auto* aRow     = aPoints + NoU * aPointStride;
-      const auto* aNextRow = aRow + aPointStride;
-      fillRow(aNextRow, aVNext);
-      for (int NoV = 1; NoV <= myvsample; ++NoV)
-      {
-        aUEdges[NoV - 1] = EdgeSeed<Extrema_UIsoEdge>(aRow[NoV], aNextRow[NoV], thePoint, aDiffTol);
-      }
-      auto* aFaces = myFacePntParams.Data() + NoU * myFacePntParams.NbColumns();
-      for (int NoV = 1; NoV < myvsample; NoV++)
-      {
-        const auto& aUE0 = aUEdges[NoV - 1];
-        const auto& aUE1 = aUEdges[NoV];
-        const auto& aVE0 = aVPrev[NoV - 1];
-        const auto& aVE1 = aVNext[NoV - 1];
+      return false;
+    }
+    const auto& aSurface = static_cast<const GeomAdaptor_Surface&>(*myS).Surface();
+    if (!occ::is_instance<Geom_BSplineSurface>(aSurface)
+        || static_cast<const Geom_BSplineSurface&>(*aSurface).HasEvalRepresentation())
+    {
+      return false;
+    }
+    auto&     aPool    = *OSD_ThreadPool::DefaultPool();
+    const int aWorkers = std::min({6, aRows / 8, aPool.NbDefaultThreadsToLaunch()});
+    if (aWorkers < 2)
+    {
+      return false;
+    }
+    OSD_ThreadPool::Launcher aLauncher(aPool, aWorkers);
+    if (!aLauncher.HasThreads())
+    {
+      return false;
+    }
+    const int aChunks = aLauncher.NbThreads();
+    try
+    {
+      aLauncher.Perform(0, aChunks, [&](int, int theChunk) {
+        const int  aFirst    = 1 + int(size_t(aRows) * theChunk / aChunks);
+        const int  aLast     = 1 + int(size_t(aRows) * (theChunk + 1) / aChunks);
+        const auto anAdaptor = myS->ShallowCopy();
+        std::vector<Extrema_POnSurfParams> anEdges(3 * size_t(myvsample));
+        Extrema_POnSurfParams              aScratch;
+        BuildRows(thePoint,
+                  *anAdaptor,
+                  aFirst,
+                  aLast,
+                  anEdges.data(),
+                  anEdges.data() + myvsample,
+                  aScratch);
+      });
+    }
+    catch (const Standard_ProgramError&)
+    {
+      // The pool wraps exceptions. Replay serially to preserve the original failure.
+      return false;
+    }
+    return true;
+  };
+  if (!buildParallel())
+  {
+    BuildRows(thePoint,
+              *myS,
+              1,
+              myusample,
+              myUEdgePntParams.Data(),
+              myVEdgePntParams.Data(),
+              myGridParam);
+  }
 
-        aSqrDist01 = aUE0.Value().SquareDistance(aUE1.Value());
-        aDiffDist  = std::abs(aUE0.GetSqrDistance() - aUE1.GetSqrDistance());
-        isOut      = false;
+  for (int NoV = 0; NoV <= myvsample; ++NoV)
+  {
+    myFacePntParams.ChangeValue(0, NoV).SetSqrDistance(RealLast());
+    myFacePntParams.ChangeValue(myusample, NoV).SetSqrDistance(RealLast());
+  }
+  for (int NoU = 1; NoU < myusample; ++NoU)
+  {
+    myFacePntParams.ChangeValue(NoU, 0).SetSqrDistance(RealLast());
+    myFacePntParams.ChangeValue(NoU, myvsample).SetSqrDistance(RealLast());
+  }
+}
+
+void Extrema_GenExtPS::BuildRows(const gp_Pnt&            thePoint,
+                                 const Adaptor3d_Surface& theSurface,
+                                 int                      theFirst,
+                                 int                      theLast,
+                                 Extrema_POnSurfParams*   theUEdges,
+                                 Extrema_POnSurfParams*   theVEdges,
+                                 Extrema_POnSurfParams&   theScratch)
+{
+  const double aDiffTol     = mytolu + mytolv;
+  const size_t aPointStride = myPoints.NbColumns();
+  const auto*  aPoints      = myPoints.Data();
+  auto*        aFaces       = myFacePntParams.Data();
+  const size_t aFaceStride  = myFacePntParams.NbColumns();
+  // Each face row needs one U-edge row and two adjacent V-edge rows.
+  auto fillRow = [&](const Extrema_POnSurfParams* thePoints, Extrema_POnSurfParams* theEdges) {
+    for (int NoV = 1; NoV < myvsample; ++NoV)
+    {
+      theEdges[NoV - 1] = EdgeSeed<Extrema_VIsoEdge>(thePoints[NoV],
+                                                     thePoints[NoV + 1],
+                                                     thePoint,
+                                                     aDiffTol,
+                                                     theSurface,
+                                                     theScratch);
+    }
+  };
+  auto* aVPrev = theVEdges;
+  auto* aVNext = aVPrev + myvsample - 1;
+  fillRow(aPoints + theFirst * aPointStride, aVPrev);
+
+  double aSqrDist01;
+  double aDiffDist;
+  bool   isOut;
+
+  for (int NoU = theFirst; NoU < theLast; ++NoU)
+  {
+    const auto* aRow     = aPoints + NoU * aPointStride;
+    const auto* aNextRow = aRow + aPointStride;
+    fillRow(aNextRow, aVNext);
+    for (int NoV = 1; NoV <= myvsample; ++NoV)
+    {
+      theUEdges[NoV - 1] = EdgeSeed<Extrema_UIsoEdge>(aRow[NoV],
+                                                      aNextRow[NoV],
+                                                      thePoint,
+                                                      aDiffTol,
+                                                      theSurface,
+                                                      theScratch);
+    }
+    auto* aFaceRow = aFaces + NoU * aFaceStride;
+    for (int NoV = 1; NoV < myvsample; NoV++)
+    {
+      const auto& aUE0 = theUEdges[NoV - 1];
+      const auto& aUE1 = theUEdges[NoV];
+      const auto& aVE0 = aVPrev[NoV - 1];
+      const auto& aVE1 = aVNext[NoV - 1];
+
+      aSqrDist01 = aUE0.Value().SquareDistance(aUE1.Value());
+      aDiffDist  = std::abs(aUE0.GetSqrDistance() - aUE1.GetSqrDistance());
+      isOut      = false;
+
+      if (aDiffDist >= aSqrDist01 - aDiffTol)
+      {
+        // The projection is outside the face.
+        isOut = true;
+      }
+      else
+      {
+        aSqrDist01 = aVE0.Value().SquareDistance(aVE1.Value());
+        aDiffDist  = std::abs(aVE0.GetSqrDistance() - aVE1.GetSqrDistance());
 
         if (aDiffDist >= aSqrDist01 - aDiffTol)
         {
           // The projection is outside the face.
           isOut = true;
         }
-        else
-        {
-          aSqrDist01 = aVE0.Value().SquareDistance(aVE1.Value());
-          aDiffDist  = std::abs(aVE0.GetSqrDistance() - aVE1.GetSqrDistance());
-
-          if (aDiffDist >= aSqrDist01 - aDiffTol)
-          {
-            // The projection is outside the face.
-            isOut = true;
-          }
-        }
-
-        if (isOut)
-        {
-          // Get the closest point on an edge.
-          const Extrema_POnSurfParams& aUEMin =
-            aUE0.GetSqrDistance() < aUE1.GetSqrDistance() ? aUE0 : aUE1;
-          const Extrema_POnSurfParams& aVEMin =
-            aVE0.GetSqrDistance() < aVE1.GetSqrDistance() ? aVE0 : aVE1;
-          const Extrema_POnSurfParams& aEMin =
-            aUEMin.GetSqrDistance() < aVEMin.GetSqrDistance() ? aUEMin : aVEMin;
-
-          aFaces[NoV] = aEMin;
-        }
-        else
-        {
-          // Find closest point inside the face.
-          double aU[2];
-          double aV[2];
-          double aUPar;
-          double aVPar;
-
-          // Compute U parameter.
-          aUE0.Parameter(aU[0], aV[0]);
-          aUE1.Parameter(aU[1], aV[1]);
-          aUPar = 0.5 * (aU[0] + aU[1]);
-          // Compute V parameter.
-          aVE0.Parameter(aU[0], aV[0]);
-          aVE1.Parameter(aU[1], aV[1]);
-          aVPar = 0.5 * (aV[0] + aV[1]);
-
-          Extrema_POnSurfParams aParam(aUPar, aVPar, myS->Value(aUPar, aVPar));
-
-          aParam.SetElementType(Extrema_Face);
-          aParam.SetSqrDistance(thePoint.SquareDistance(aParam.Value()));
-          aParam.SetIndices(NoU, NoV);
-          aFaces[NoV] = aParam;
-        }
       }
-      std::swap(aVPrev, aVNext);
-    }
 
-    // Fill boundary with RealLast square distance.
-    for (int NoV = 0; NoV <= myvsample; NoV++)
-    {
-      myFacePntParams.ChangeValue(0, NoV).SetSqrDistance(RealLast());
-      myFacePntParams.ChangeValue(myusample, NoV).SetSqrDistance(RealLast());
-    }
+      if (isOut)
+      {
+        // Get the closest point on an edge.
+        const Extrema_POnSurfParams& aUEMin =
+          aUE0.GetSqrDistance() < aUE1.GetSqrDistance() ? aUE0 : aUE1;
+        const Extrema_POnSurfParams& aVEMin =
+          aVE0.GetSqrDistance() < aVE1.GetSqrDistance() ? aVE0 : aVE1;
+        const Extrema_POnSurfParams& aEMin =
+          aUEMin.GetSqrDistance() < aVEMin.GetSqrDistance() ? aUEMin : aVEMin;
 
-    for (int NoU = 1; NoU < myusample; NoU++)
-    {
-      myFacePntParams.ChangeValue(NoU, 0).SetSqrDistance(RealLast());
-      myFacePntParams.ChangeValue(NoU, myvsample).SetSqrDistance(RealLast());
+        aFaceRow[NoV] = aEMin;
+      }
+      else
+      {
+        // Find closest point inside the face.
+        double aU[2];
+        double aV[2];
+        double aUPar;
+        double aVPar;
+
+        // Compute U parameter.
+        aUE0.Parameter(aU[0], aV[0]);
+        aUE1.Parameter(aU[1], aV[1]);
+        aUPar = 0.5 * (aU[0] + aU[1]);
+        // Compute V parameter.
+        aVE0.Parameter(aU[0], aV[0]);
+        aVE1.Parameter(aU[1], aV[1]);
+        aVPar = 0.5 * (aV[0] + aV[1]);
+
+        Extrema_POnSurfParams aParam(aUPar, aVPar, theSurface.Value(aUPar, aVPar));
+
+        aParam.SetElementType(Extrema_Face);
+        aParam.SetSqrDistance(thePoint.SquareDistance(aParam.Value()));
+        aParam.SetIndices(NoU, NoV);
+        aFaceRow[NoV] = aParam;
+      }
     }
+    std::swap(aVPrev, aVNext);
   }
 }
 
