@@ -99,7 +99,6 @@ public:
   {
     occ::handle<Geom_BSplineSurface>           Surface; //!< BSpline surface to prevent downcasts
     mutable occ::handle<BSplSLib_Cache>        Cache;   //!< Cached data for evaluation
-    occ::handle<GeomEval_RepSurfaceDesc::Base> EvalRep; //!< Eval representation descriptor
   };
 
   //! Variant type for surface-specific evaluation data.

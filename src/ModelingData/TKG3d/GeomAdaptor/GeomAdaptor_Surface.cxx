@@ -93,7 +93,7 @@ bool hasEvalRep(const GeomAdaptor_Surface::SurfaceDataVariant& theData)
   if (const GeomAdaptor_Surface::BSplineData* aBSplineData =
         std::get_if<GeomAdaptor_Surface::BSplineData>(&theData))
   {
-    return !aBSplineData->EvalRep.IsNull();
+    return aBSplineData->Surface->HasEvalRepresentation();
   }
   if (const GeomAdaptor_Surface::ExtrusionData* anExtrusionData =
         std::get_if<GeomAdaptor_Surface::ExtrusionData>(&theData))
@@ -385,8 +385,7 @@ occ::handle<Adaptor3d_Surface> GeomAdaptor_Surface::ShallowCopy() const
   {
     GeomAdaptor_Surface::BSplineData aNewData;
     aNewData.Surface = aBSplineData->Surface;
-    aNewData.EvalRep = aBSplineData->EvalRep;
-    // Cache is not copied - will be rebuilt on demand
+    // Coefficient caches are built independently by each adaptor.
     aCopy->mySurfaceData = aNewData;
   }
   else if (auto* aBezierData = std::get_if<GeomAdaptor_Surface::BezierData>(&mySurfaceData))
@@ -499,7 +498,6 @@ void GeomAdaptor_Surface::load(const occ::handle<Geom_Surface>& S,
       mySurfaceType = GeomAbs_BSplineSurface;
       GeomAdaptor_Surface::BSplineData aBSplineData;
       aBSplineData.Surface = occ::down_cast<Geom_BSplineSurface>(mySurface);
-      aBSplineData.EvalRep = aBSplineData.Surface->EvalRepresentation();
       mySurfaceData        = aBSplineData;
     }
     else if (TheType == STANDARD_TYPE(Geom_OffsetSurface))

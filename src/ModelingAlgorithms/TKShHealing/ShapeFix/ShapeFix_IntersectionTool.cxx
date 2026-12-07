@@ -1047,7 +1047,11 @@ class OverlappingEdges : public EdgeTree::Selector
 {
 public:
   OverlappingEdges(const Bnd_Box2d& theBox, int theFirst, std::vector<int>& theEdges)
-      : myBox(theBox), myFirst(theFirst), myEdges(theEdges) {}
+      : myBox(theBox),
+        myFirst(theFirst),
+        myEdges(theEdges)
+  {
+  }
 
   bool Reject(const Bnd_Box2d& theBox) const override { return myBox.IsOut(theBox); }
 
@@ -1062,11 +1066,11 @@ public:
   }
 
 private:
-  const Bnd_Box2d& myBox;
-  int myFirst;
+  const Bnd_Box2d&  myBox;
+  int               myFirst;
   std::vector<int>& myEdges;
 };
-}
+} // namespace
 
 bool ShapeFix_IntersectionTool::FixSelfIntersectWire(occ::handle<ShapeExtend_WireData>& sewd,
                                                      const TopoDS_Face&                 face,
@@ -1104,9 +1108,9 @@ bool ShapeFix_IntersectionTool::FixSelfIntersectWire(occ::handle<ShapeExtend_Wir
   NbCut           = 0;
   int  nbReplaced = 0;
   bool isDone     = false;
-  EdgeTree aTree;
+  EdgeTree         aTree;
   std::vector<int> aCandidates;
-  bool toBuildTree = sewd->NbEdges() >= 32;
+  bool             toBuildTree = sewd->NbEdges() >= 32;
   for (int num1 = 1; num1 < sewd->NbEdges() && NbSplit < 30; num1++)
   {
     auto aCandidate = aCandidates.cend();
