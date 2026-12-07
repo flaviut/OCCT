@@ -53,6 +53,8 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <fstream>
+#include <limits>
 #include <mutex>
 #include <streambuf>
 #include <string_view>
@@ -81,7 +83,12 @@ thread_local bool THE_PROBING_SLICE = false;
 class SliceProbe
 {
 public:
-  SliceProbe() : myPrevious(THE_PROBING_SLICE) { THE_PROBING_SLICE = true; }
+  SliceProbe()
+      : myPrevious(THE_PROBING_SLICE)
+  {
+    THE_PROBING_SLICE = true;
+  }
+
   ~SliceProbe() { THE_PROBING_SLICE = myPrevious; }
 
 private:
@@ -91,7 +98,7 @@ private:
 size_t literalEnd(std::string_view theFile, size_t theStart)
 {
   const char aQuote = theFile[theStart];
-  size_t anEnd = theFile.find(aQuote, theStart + 1);
+  size_t     anEnd  = theFile.find(aQuote, theStart + 1);
   if (aQuote == '"')
   {
     return anEnd;
@@ -117,9 +124,9 @@ size_t literalEnd(std::string_view theFile, size_t theStart)
 std::vector<FileSlice> splitData(std::string_view theFile, size_t theJobs)
 {
   std::vector<FileSlice> aSlices;
-  const size_t aStride = theFile.size() / theJobs;
-  size_t aStart = 0, aDepth = 0;
-  bool isData = false;
+  const size_t           aStride = theFile.size() / theJobs;
+  size_t                 aStart = 0, aDepth = 0;
+  bool                   isData = false;
   for (size_t i = 0; i < theFile.size(); ++i)
   {
     const char aChar = theFile[i];
@@ -218,7 +225,7 @@ private:
   }
 
   std::array<std::string_view, 3> myPieces;
-  size_t myNext = 0;
+  size_t                          myNext = 0;
 };
 
 using RecordBatch = std::vector<std::unique_ptr<StepFile_ReadData>>;
@@ -227,18 +234,26 @@ RecordBatch parseSlices(std::istream& theStream)
 {
   constexpr std::streamoff aMinSize = 16 * 1024 * 1024;
   constexpr std::streamoff aMaxSize = 512 * 1024 * 1024;
-  const auto& aPool = OSD_ThreadPool::DefaultPool();
+  const auto&              aPool    = OSD_ThreadPool::DefaultPool();
   if (aPool->NbDefaultThreadsToLaunch() < 2 || !aPool->HasThreads())
   {
     return {};
   }
-  if (theStream.rdbuf()->pubseekpos(0, std::ios::in) != std::streampos(0))
+  auto* aBuffer = dynamic_cast<std::filebuf*>(theStream.rdbuf());
+  if (aBuffer == nullptr)
   {
     return {};
   }
-  const auto aSize = theStream.rdbuf()->pubseekoff(0, std::ios::end, std::ios::in);
-  if (theStream.rdbuf()->pubseekpos(0, std::ios::in) != std::streampos(0)
-      || aSize < aMinSize || aSize > aMaxSize)
+  const auto aSize = aBuffer->pubseekoff(0, std::ios::end, std::ios::in);
+  if (aSize == std::streampos(-1))
+  {
+    return {};
+  }
+  if (aBuffer->pubseekpos(0, std::ios::in) != std::streampos(0))
+  {
+    Standard_Failure::Raise("Cannot rewind STEP input");
+  }
+  if (aSize < aMinSize || aSize > aMaxSize)
   {
     return {};
   }
@@ -253,7 +268,11 @@ RecordBatch parseSlices(std::istream& theStream)
   const bool isRead = !theStream.fail();
   theStream.clear();
   theStream.seekg(0);
-  if (!isRead || !theStream)
+  if (!theStream)
+  {
+    Standard_Failure::Raise("Cannot rewind STEP input");
+  }
+  if (!isRead)
   {
     return {};
   }
@@ -265,10 +284,10 @@ RecordBatch parseSlices(std::istream& theStream)
 
   RecordBatch aResult(aSlices.size());
   aLauncher.Perform(0, static_cast<int>(aSlices.size()), [&](int, int theIndex) {
-    SliceBuffer aBuffer(aFile, aSlices[theIndex]);
+    SliceBuffer  aBuffer(aFile, aSlices[theIndex]);
     std::istream aStream(&aBuffer);
-    auto aRecords = std::make_unique<StepFile_ReadData>();
-    SliceProbe aProbe;
+    auto         aRecords = std::make_unique<StepFile_ReadData>();
+    SliceProbe   aProbe;
     try
     {
       OCC_CATCH_SIGNALS
@@ -287,6 +306,16 @@ RecordBatch parseSlices(std::istream& theStream)
     return {};
   }
   return aResult;
+}
+
+bool sumCount(int theCount, int& theTotal)
+{
+  if (theCount < 0 || theCount > std::numeric_limits<int>::max() - theTotal)
+  {
+    return false;
+  }
+  theTotal += theCount;
+  return true;
 }
 } // namespace
 
@@ -365,16 +394,18 @@ static int StepFile_Read(const char*                                 theName,
 
   std::lock_guard<std::mutex> aLock(GetGlobalReadMutex());
 
-  int nbhead = 0, nbrec = 0, nbpar = 0;
+  int              nbhead = 0, nbrec = 0, nbpar = 0;
   std::vector<int> aPartSizes;
   aPartSizes.reserve(aBatch.size());
   for (const auto& aRecords : aBatch)
   {
     int aHead, aCount, anArgs;
     aRecords->GetFileNbR(&aHead, &aCount, &anArgs);
-    nbhead += aHead;
-    nbrec += aCount;
-    nbpar += anArgs;
+    if (!sumCount(aHead, nbhead) || !sumCount(aCount, nbrec) || !sumCount(anArgs, nbpar))
+    {
+      StepFile_Interrupt("Too many STEP records or parameters", true);
+      return 1;
+    }
     aPartSizes.push_back(aCount);
   }
   occ::handle<StepData_StepReaderData> undirec =
@@ -395,7 +426,7 @@ static int StepFile_Read(const char*                                 theName,
       undirec->SetRecord(nr, ident, typrec, nbarg);
 
       Interface_ParamType typa;
-      const char* val;
+      const char*         val;
       while (aRecords.GetArgDescription(&typa, &val))
       {
         undirec->AddStepParam(nr, val, typa);
