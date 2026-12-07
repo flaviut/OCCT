@@ -2211,47 +2211,31 @@ void StepData_StepReaderData::SetEntityNumbers(const bool withmap)
     new NCollection_IncAllocator(NCollection_IncAllocator::THE_MINIMUM_BLOCK_SIZE);
   NCollection_Array1<int> subn(0, thelastn);
 
-  bool pbmap = false;
-  int nbmap = 0;
-  NCollection_IndexedMap<int> imap(0, anAlloc);
-  NCollection_Array1<int> indm;
+  bool                        pbmap = false; // at least one conflict
+  int                         nbmap = 0;
+  NCollection_IndexedMap<int> imap(thenbents, anAlloc);
+  NCollection_Array1<int>     indm(0, nbdirec); // Index Map -> Record Number (only if map)
 
-  // Most files use compact IDs; keep sparse IDs on the indexed-map path.
-  int aMaxIdent = 0;
-  for (const int anIdent : theidents)
-  {
-    aMaxIdent = std::max(aMaxIdent, anIdent);
-  }
-  const bool isDense = aMaxIdent <= nbdirec;
-  if (isDense)
-  {
-    indm.Resize(0, aMaxIdent, false);
-    indm.Init(0);
-  }
-  else
-  {
-    imap.ReSize(thenbents);
-    indm.Resize(0, nbdirec, false);
-  }
-
-  int num;
+  int num; // svv Jan11 2000 : porting on DEC
   for (num = 1; num <= nbdirec; num++)
   {
-    const int anIdent = theidents(num);
-    if (anIdent <= 0)
-    {
-      continue;
-    }
-    const int anIndex = isDense ? anIdent : imap.Add(anIdent);
-    if (isDense ? indm(anIndex) != 0 : anIndex <= nbmap)
-    {
-      indm(anIndex) = -1;
-      pbmap = true;
-    }
-    else
-    {
-      nbmap = anIndex;
-      indm(anIndex) = num;
+    int ident = theidents(num);
+    if (ident > 0)
+    { // Ident normal -> Map ?
+      //  Map: if Overlap, inhibit it. Otherwise, note index
+      int indmap = imap.Add(ident);
+      if (indmap <= nbmap)
+      {
+        indmap       = imap.FindIndex(ident); // safer
+        indm(indmap) = -1;                    // Map -> pb
+        pbmap        = true;
+        //  pbmap means another pass will be necessary ...
+      }
+      else
+      {
+        nbmap        = indmap;
+        indm(indmap) = num; // Map ->ident
+      }
     }
   }
 
@@ -2286,10 +2270,10 @@ void StepData_StepReaderData::SetEntityNumbers(const bool withmap)
       else if (letype == Interface_ParamIdent)
       {
         int id     = FP.EntityNumber();
-        const int indmap = isDense ? (id > 0 && id <= aMaxIdent ? id : 0) : imap.FindIndex(id);
-        const int num0 = indmap > 0 ? indm(indmap) : 0;
-        if (num0 != 0)
+        int indmap = imap.FindIndex(id);
+        if (indmap > 0)
         { // the map found it
+          int num0 = indm(indmap);
           if (num0 > 0)
           {
             FP.SetEntityNumber(num0); // AND THERE, we have resolved
@@ -2333,11 +2317,6 @@ void StepData_StepReaderData::SetEntityNumbers(const bool withmap)
 
   imap.Clear();
   anAlloc->Reset();
-  if (isDense)
-  {
-    imap.ReSize(thenbents);
-    indm.Resize(0, nbdirec, false);
-  }
   bool iamap = withmap; // (default True)
   nbmap      = 0;
 
