@@ -37,8 +37,11 @@
 #include <BRepExtrema_DistShapeShape.hxx>
 #include <Extrema_LocateExtPC.hxx>
 #include <GCPnts_AbscissaPoint.hxx>
+#include <Geom2d_BSplineCurve.hxx>
 #include <Geom2d_Curve.hxx>
 #include <Geom2dAdaptor_Curve.hxx>
+#include <Geom_BSplineCurve.hxx>
+#include <Geom_BSplineSurface.hxx>
 #include <Geom_Curve.hxx>
 #include <Geom2d_TrimmedCurve.hxx>
 #include <Geom_Plane.hxx>
@@ -820,6 +823,19 @@ bool ShapeAnalysis_Edge::CheckSameParameter(const TopoDS_Edge& edge,
 
     BRepLib_ValidateEdge aValidateEdge(aGAC, ACS, SameParameter);
     aValidateEdge.SetExactMethod(theExact && SameParameter);
+    if (theExact && SameParameter)
+    {
+      // Shallow copies isolate adaptor caches, not custom geometry evaluators.
+      const auto aSpline = occ::down_cast<Geom_BSplineCurve>(aC3D);
+      const auto aUVSpline = occ::down_cast<Geom2d_BSplineCurve>(aPC);
+      const auto aSplineSurface = occ::down_cast<Geom_BSplineSurface>(aST);
+      if (!aSpline.IsNull() && !aSpline->HasEvalRepresentation() && !aUVSpline.IsNull()
+          && !aUVSpline->HasEvalRepresentation() && !aSplineSurface.IsNull()
+          && !aSplineSurface->HasEvalRepresentation())
+      {
+        aValidateEdge.SetParallel(true);
+      }
+    }
     aValidateEdge.SetControlPointsNumber(NbControl - 1);
     aValidateEdge.Process();
     aValidateEdge.UpdateTolerance(maxdev);
