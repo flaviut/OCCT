@@ -129,28 +129,6 @@ void StepData_StepReaderData::cleanText(const occ::handle<TCollection_HAsciiStri
     theVal->Clear();
     return;
   }
-  const char* aText = theVal->ToCString();
-  const int aLast = theVal->Length() - 1;
-  if (aLast >= 1 && aText[0] == '\'' && aText[aLast] == '\'')
-  {
-    int anIndex = 1;
-    for (; anIndex < aLast; ++anIndex)
-    {
-      const auto aChar = static_cast<unsigned char>(aText[anIndex]);
-      if (aChar < 0x20 || aChar >= 0x7f || aChar == '\\' || aChar == '\'')
-      {
-        break;
-      }
-    }
-    if (anIndex == aLast)
-    {
-      // Plain ASCII needs only the delimiters removed.
-      theVal->Trunc(aLast);
-      theVal->Remove(1);
-      return;
-    }
-  }
-
   TCollection_ExtendedString aResString;
   const bool                 toConversion = mySourceCodePage != Resource_FormatType_NoConversion;
   Resource_Unicode::ConvertFormatToUnicode(mySourceCodePage, theVal->ToCString() + 1, aResString);
