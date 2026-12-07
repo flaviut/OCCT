@@ -39,7 +39,8 @@ Interface_GTool::Interface_GTool(const occ::handle<Interface_Protocol>& proto, c
 {
   if (nb > 0)
   {
-    thentcases.ReSize(nb);
+    thentnum.ReSize(nb);
+    thentmod.ReSize(nb);
   }
 }
 
@@ -99,17 +100,19 @@ Interface_GeneralLib& Interface_GTool::Lib()
 
 void Interface_GTool::Reservate(const int nb, const bool enforce)
 {
-  const size_t aNbBuckets = thentcases.NbBuckets();
+  const size_t aNbBuckets = thentnum.NbBuckets();
   if (aNbBuckets < static_cast<size_t>(nb) && !enforce)
   {
     return;
   }
-  thentcases.ReSize(static_cast<size_t>(nb));
+  thentnum.ReSize(static_cast<size_t>(nb));
+  thentmod.ReSize(static_cast<size_t>(nb));
 }
 
 void Interface_GTool::ClearEntities()
 {
-  thentcases.Clear();
+  thentnum.Clear();
+  thentmod.Clear();
 }
 
 //=================================================================================================
@@ -120,21 +123,18 @@ bool Interface_GTool::Select(const occ::handle<Standard_Transient>& ent,
                              const bool                             enforce)
 {
   const occ::handle<Standard_Type>& aType = ent->DynamicType();
-  const auto*                       aCase = thentcases.Seek(aType);
-  if (aCase != nullptr && !enforce)
+  int                               num   = thentmod.FindIndex(aType); // (ent);
+  if (num == 0 || enforce)
   {
-    gmod = aCase->first;
-    CN   = aCase->second;
-    return true;
-  }
-  if (!thelib.Select(ent, gmod, CN))
-  {
+    if (thelib.Select(ent, gmod, CN))
+    {
+      num = thentmod.Add(aType, gmod);
+      thentnum.Bind(aType, CN);
+      return true;
+    }
     return false;
   }
-  // An enforced lookup returns the fresh selection without replacing the cached one.
-  if (aCase == nullptr)
-  {
-    thentcases.Bind(aType, {gmod, CN});
-  }
+  gmod = occ::down_cast<Interface_GeneralModule>(thentmod.FindFromKey(aType));
+  CN   = thentnum.Find(aType);
   return true;
 }

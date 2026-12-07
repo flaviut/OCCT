@@ -24,9 +24,7 @@
 #include <Standard_Transient.hxx>
 #include <Standard_Integer.hxx>
 #include <NCollection_DataMap.hxx>
-
-#include <utility>
-
+#include <NCollection_IndexedDataMap.hxx>
 class Interface_Protocol;
 class Interface_SignType;
 class Interface_InterfaceModel;
@@ -102,9 +100,9 @@ private:
   occ::handle<Interface_Protocol>                           theproto;
   occ::handle<Interface_SignType>                           thesign;
   Interface_GeneralLib                                      thelib;
-  NCollection_DataMap<occ::handle<Standard_Transient>,
-                      std::pair<occ::handle<Interface_GeneralModule>, int>>
-    thentcases;
+  NCollection_DataMap<occ::handle<Standard_Transient>, int> thentnum;
+  NCollection_IndexedDataMap<occ::handle<Standard_Transient>, occ::handle<Standard_Transient>>
+    thentmod;
 };
 
 #endif // _Interface_GTool_HeaderFile
