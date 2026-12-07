@@ -39,6 +39,7 @@
 #include <Message_Messenger.hxx>
 #include <Message_Printer.hxx>
 #include <Message_ProgressScope.hxx>
+#include <OSD.hxx>
 #include <OSD_ThreadPool.hxx>
 #include <OSD_Timer.hxx>
 #include <Precision.hxx>
@@ -143,6 +144,10 @@
 #include <StepShape_GeometricSetSelect.hxx>
 
 #include <algorithm>
+#include <condition_variable>
+#include <mutex>
+#include <system_error>
+#include <thread>
 #include <vector>
 
 IMPLEMENT_STANDARD_RTTIEXT(STEPControl_ActorRead, Transfer_ActorOfTransientProcess)
@@ -242,11 +247,104 @@ struct SolidJob
   double                                     MaxTol    = 0;
 };
 
+class SolidQueue
+{
+public:
+  explicit SolidQueue(int theSize)
+      : myReady(theSize, false)
+  {
+  }
+
+  ~SolidQueue()
+  {
+    if (myThread.joinable())
+    {
+      Stop();
+      myThread.join();
+    }
+  }
+
+  template <class Work>
+  bool Start(OSD_ThreadPool::Launcher& theLauncher, const Work& theWork)
+  {
+    try
+    {
+      myThread = std::thread([&, toCatchFpe = OSD::ToCatchFloatingSignals()] {
+        try
+        {
+          OSD::SetThreadLocalSignal(OSD::SignalMode(), toCatchFpe);
+          theLauncher.Perform(0, theLauncher.NbThreads(), [&](int, int) {
+            try
+            {
+              OCC_CATCH_SIGNALS
+              for (int anIndex; (anIndex = take()) >= 0;)
+              {
+                theWork(anIndex);
+                {
+                  std::lock_guard<std::mutex> aLock(myMutex);
+                  myReady[anIndex] = true;
+                }
+                myChanged.notify_all();
+              }
+            }
+            catch (...)
+            {
+              Stop();
+            }
+          });
+        }
+        catch (...)
+        {
+          Stop();
+        }
+      });
+    }
+    catch (const std::system_error&)
+    {
+      return false;
+    }
+    return true;
+  }
+
+  bool Wait(int theIndex)
+  {
+    std::unique_lock<std::mutex> aLock(myMutex);
+    // The ready flag publishes the result and its unit context together.
+    myChanged.wait(aLock, [&] { return myStopped || myReady[theIndex]; });
+    return myReady[theIndex];
+  }
+
+private:
+  void Stop()
+  {
+    {
+      std::lock_guard<std::mutex> aLock(myMutex);
+      myStopped = true;
+    }
+    myChanged.notify_all();
+  }
+
+  int take()
+  {
+    std::lock_guard<std::mutex> aLock(myMutex);
+    return myStopped || myNext == int(myReady.size()) ? -1 : myNext++;
+  }
+
+private:
+  std::vector<bool>       myReady;
+  int                     myNext    = 0;
+  bool                    myStopped = false;
+  std::mutex              myMutex;
+  std::condition_variable myChanged;
+  std::thread             myThread;
+};
+
 struct SolidJobs
 {
   const STEPControl_ActorRead*                                 Owner = nullptr;
   NCollection_DataMap<occ::handle<Standard_Transient>, size_t> Index;
   std::vector<SolidJob>                                        Items;
+  SolidQueue*                                                  Queue = nullptr;
 };
 
 // The regular traversal owns publication; workers only build private binders.
@@ -273,10 +371,19 @@ void collectSolids(const occ::handle<StepBasic_ProductDefinition>& theRoot,
                    SolidJobs&                                      theJobs)
 {
   NCollection_IndexedMap<occ::handle<Standard_Transient>> aReachable;
-  aReachable.Add(theRoot);
-  for (int i = 1; i <= aReachable.Extent(); ++i)
+  std::vector<occ::handle<Standard_Transient>>            aStack{theRoot}, aRepresentations;
+  while (!aStack.empty())
   {
-    const occ::handle<Standard_Transient> anEntity = aReachable(i);
+    const auto anEntity = std::move(aStack.back());
+    aStack.pop_back();
+    const int aPrevious = aReachable.Extent();
+    if (aReachable.Add(anEntity) <= aPrevious)
+    {
+      continue;
+    }
+
+    const size_t aBegin = aStack.size();
+    aRepresentations.clear();
     if (auto aRep = occ::down_cast<StepShape_ShapeRepresentation>(anEntity))
     {
       if (aRep->IsKind(STANDARD_TYPE(StepShape_AdvancedBrepShapeRepresentation)))
@@ -304,7 +411,7 @@ void collectSolids(const occ::handle<StepBasic_ProductDefinition>& theRoot,
       const auto& aShared = anIter.Value();
       if (auto aPDS = occ::down_cast<StepRepr_ProductDefinitionShape>(aShared))
       {
-        aReachable.Add(aPDS);
+        aRepresentations.push_back(aPDS);
       }
       else if (auto aUse = occ::down_cast<StepRepr_NextAssemblyUsageOccurrence>(aShared))
       {
@@ -312,14 +419,14 @@ void collectSolids(const occ::handle<StepBasic_ProductDefinition>& theRoot,
         const auto aChild  = aUse->RelatedProductDefinition();
         if (aParent == anEntity && !aChild.IsNull())
         {
-          aReachable.Add(aChild);
+          aStack.push_back(aChild);
         }
       }
       else if (auto aDefinition = occ::down_cast<StepShape_ShapeDefinitionRepresentation>(aShared))
       {
         if (!aDefinition->UsedRepresentation().IsNull())
         {
-          aReachable.Add(aDefinition->UsedRepresentation());
+          aRepresentations.push_back(aDefinition->UsedRepresentation());
         }
       }
       else if (auto aRelation = occ::down_cast<StepRepr_ShapeRepresentationRelationship>(aShared))
@@ -332,10 +439,14 @@ void collectSolids(const occ::handle<StepBasic_ProductDefinition>& theRoot,
         const auto aRelated = aRelation->Rep1() == anEntity ? aRelation->Rep2() : aRelation->Rep1();
         if (!aRelated.IsNull())
         {
-          aReachable.Add(aRelated);
+          aRepresentations.push_back(aRelated);
         }
       }
     }
+
+    // Transfer visits assembly children before the product's own representations.
+    std::reverse(aStack.begin() + aBegin, aStack.end());
+    aStack.insert(aStack.begin() + aBegin, aRepresentations.rbegin(), aRepresentations.rend());
   }
 }
 
@@ -557,7 +668,8 @@ occ::handle<Transfer_Binder> STEPControl_ActorRead::Transfer(
     {
       const auto&              aPool      = OSD_ThreadPool::DefaultPool();
       const int                aNbThreads = std::clamp(aPool->NbDefaultThreadsToLaunch(), 1, 12);
-      OSD_ThreadPool::Launcher aLauncher(*aPool, aNbThreads);
+      const bool               toOverlap  = aJobs.Items.size() >= 256 && aNbThreads >= 4;
+      OSD_ThreadPool::Launcher aLauncher(*aPool, aNbThreads - (toOverlap ? 1 : 0));
       if (!aLauncher.HasThreads())
       {
         return TransferShape(start, TP, aLocalFactors, true, aTrsfUse, theProgress);
@@ -572,7 +684,7 @@ occ::handle<Transfer_Binder> STEPControl_ActorRead::Transfer(
       {
         aRanges.push_back(aPreparation.Next());
       }
-      aLauncher.Perform(0, aNbJobs, [&](int, int theIndex) {
+      const auto prepare = [&](int theIndex) {
         SolidJob& aJob = aJobs.Items[theIndex];
         if (aJob.Rep.IsNull() || aRanges[theIndex].UserBreak())
         {
@@ -605,15 +717,38 @@ occ::handle<Transfer_Binder> STEPControl_ActorRead::Transfer(
         {
           // Fall back to the normal transfer and its diagnostics.
         }
-      });
+      };
+
+      aJobs.Owner = this;
+      SolidScope aScope(aJobs);
+      const auto aRange = aTransfer.Next();
+      if (toOverlap)
+      {
+        occ::handle<Transfer_Binder> aBinder;
+        bool                         hasStarted;
+        {
+          SolidQueue aQueue(aNbJobs);
+          hasStarted = aQueue.Start(aLauncher, prepare);
+          if (hasStarted)
+          {
+            aJobs.Queue = &aQueue;
+            aBinder     = TransferShape(start, TP, aLocalFactors, true, aTrsfUse, aRange);
+            aJobs.Queue = nullptr;
+          }
+        }
+        if (hasStarted)
+        {
+          return aTransfer.UserBreak() ? occ::handle<Transfer_Binder>() : aBinder;
+        }
+      }
+
+      aLauncher.Perform(0, aNbJobs, [&](int, int theIndex) { prepare(theIndex); });
       if (aTransfer.UserBreak())
       {
         return {};
       }
       aLauncher.Release();
-      aJobs.Owner = this;
-      SolidScope aScope(aJobs);
-      return TransferShape(start, TP, aLocalFactors, true, aTrsfUse, aTransfer.Next());
+      return TransferShape(start, TP, aLocalFactors, true, aTrsfUse, aRange);
     }
   }
   return TransferShape(start, TP, aLocalFactors, true, aTrsfUse, theProgress);
@@ -2037,7 +2172,9 @@ occ::handle<TransferBRep_ShapeBinder> STEPControl_ActorRead::TransferEntity(
     if (const size_t* anIndex = THE_SOLID_JOBS->Index.Seek(start))
     {
       SolidJob& aJob = THE_SOLID_JOBS->Items[*anIndex];
-      if (!aJob.Process.IsNull() && aJob.Rep == oldSRContext && aJob.Precision == myPrecision
+      if (aJob.Rep == oldSRContext
+          && (THE_SOLID_JOBS->Queue == nullptr || THE_SOLID_JOBS->Queue->Wait(int(*anIndex)))
+          && !theProgress.UserBreak() && !aJob.Process.IsNull() && aJob.Precision == myPrecision
           && aJob.MaxTol == myMaxTol && sameFactors(aJob.Factors, aLocalFactors))
       {
         // Let the regular path handle shared subshapes before publishing anything.
