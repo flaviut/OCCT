@@ -227,25 +227,26 @@ bool NM_DETECTED = false;
 
 struct SolidJob
 {
-  SolidJob(const occ::handle<StepShape_ManifoldSolidBrep>& theSolid,
+  SolidJob(const occ::handle<StepShape_ManifoldSolidBrep>&   theSolid,
            const occ::handle<StepShape_ShapeRepresentation>& theRep)
-      : Solid(theSolid), Rep(theRep)
+      : Solid(theSolid),
+        Rep(theRep)
   {
   }
 
-  occ::handle<StepShape_ManifoldSolidBrep> Solid;
+  occ::handle<StepShape_ManifoldSolidBrep>   Solid;
   occ::handle<StepShape_ShapeRepresentation> Rep;
-  occ::handle<Transfer_TransientProcess> Process;
-  StepData_Factors Factors;
-  double Precision = 0;
-  double MaxTol = 0;
+  occ::handle<Transfer_TransientProcess>     Process;
+  StepData_Factors                           Factors;
+  double                                     Precision = 0;
+  double                                     MaxTol    = 0;
 };
 
 struct SolidJobs
 {
-  const STEPControl_ActorRead* Owner = nullptr;
+  const STEPControl_ActorRead*                                 Owner = nullptr;
   NCollection_DataMap<occ::handle<Standard_Transient>, size_t> Index;
-  std::vector<SolidJob> Items;
+  std::vector<SolidJob>                                        Items;
 };
 
 // The regular traversal owns publication; workers only build private binders.
@@ -254,19 +255,22 @@ thread_local SolidJobs* THE_SOLID_JOBS = nullptr;
 class SolidScope
 {
 public:
-  explicit SolidScope(SolidJobs& theJobs) : myPrevious(THE_SOLID_JOBS)
+  explicit SolidScope(SolidJobs& theJobs)
+      : myPrevious(THE_SOLID_JOBS)
   {
     THE_SOLID_JOBS = &theJobs;
   }
+
   ~SolidScope() { THE_SOLID_JOBS = myPrevious; }
+
 private:
   SolidJobs* myPrevious;
 };
 
 // Discover shapes belonging to this root, not every solid in the file.
 void collectSolids(const occ::handle<StepBasic_ProductDefinition>& theRoot,
-                   const Interface_Graph& theGraph,
-                   SolidJobs& theJobs)
+                   const Interface_Graph&                          theGraph,
+                   SolidJobs&                                      theJobs)
 {
   NCollection_IndexedMap<occ::handle<Standard_Transient>> aReachable;
   aReachable.Add(theRoot);
@@ -294,7 +298,8 @@ void collectSolids(const occ::handle<StepBasic_ProductDefinition>& theRoot,
         }
       }
     }
-    for (Interface_EntityIterator anIter = theGraph.Sharings(anEntity); anIter.More(); anIter.Next())
+    for (Interface_EntityIterator anIter = theGraph.Sharings(anEntity); anIter.More();
+         anIter.Next())
     {
       const auto& aShared = anIter.Value();
       if (auto aPDS = occ::down_cast<StepRepr_ProductDefinitionShape>(aShared))
@@ -304,7 +309,7 @@ void collectSolids(const occ::handle<StepBasic_ProductDefinition>& theRoot,
       else if (auto aUse = occ::down_cast<StepRepr_NextAssemblyUsageOccurrence>(aShared))
       {
         const auto aParent = aUse->RelatingProductDefinition();
-        const auto aChild = aUse->RelatedProductDefinition();
+        const auto aChild  = aUse->RelatedProductDefinition();
         if (aParent == anEntity && !aChild.IsNull())
         {
           aReachable.Add(aChild);
@@ -319,7 +324,8 @@ void collectSolids(const occ::handle<StepBasic_ProductDefinition>& theRoot,
       }
       else if (auto aRelation = occ::down_cast<StepRepr_ShapeRepresentationRelationship>(aShared))
       {
-        if (aRelation->IsKind(STANDARD_TYPE(StepRepr_ShapeRepresentationRelationshipWithTransformation)))
+        if (aRelation->IsKind(
+              STANDARD_TYPE(StepRepr_ShapeRepresentationRelationshipWithTransformation)))
         {
           continue;
         }
@@ -536,21 +542,21 @@ occ::handle<Transfer_Binder> STEPControl_ActorRead::Transfer(
   }
   // [END] Get version of preprocessor (to detect I-Deas case) (ssv; 23.11.2010)
   bool aTrsfUse = (aStepModel->InternalParameters.ReadRootTransformation == 1);
-  SolidJobs aJobs;
-  const auto aRoot = occ::down_cast<StepBasic_ProductDefinition>(start);
+  SolidJobs   aJobs;
+  const auto  aRoot   = occ::down_cast<StepBasic_ProductDefinition>(start);
   const auto& aParams = aStepModel->InternalParameters;
-  const auto aFlags = GetProcessingFlags().first;
+  const auto  aFlags  = GetProcessingFlags().first;
   if (!aRoot.IsNull() && TP->HasGraph() && !aParams.ReadNonmanifold && !myNMTool.IsIDEASCase()
       && aParams.ReadAssemblyLevel == DESTEP_Parameters::ReadMode_AssemblyLevel_All
-      && aParams.ReadShapeRepr == DESTEP_Parameters::ReadMode_ShapeRepr_All
-      && aFlags.count() == 1 && aFlags.test(ShapeProcess::Operation::FixShape)
-      && TP->TraceLevel() <= 1 && !theProgress.UserBreak())
+      && aParams.ReadShapeRepr == DESTEP_Parameters::ReadMode_ShapeRepr_All && aFlags.count() == 1
+      && aFlags.test(ShapeProcess::Operation::FixShape) && TP->TraceLevel() <= 1
+      && !theProgress.UserBreak())
   {
     collectSolids(aRoot, TP->Graph(), aJobs);
     if (aJobs.Items.size() >= 32 && !theProgress.UserBreak())
     {
-      const auto& aPool = OSD_ThreadPool::DefaultPool();
-      const int aNbThreads = std::clamp(aPool->NbDefaultThreadsToLaunch(), 1, 12);
+      const auto&              aPool      = OSD_ThreadPool::DefaultPool();
+      const int                aNbThreads = std::clamp(aPool->NbDefaultThreadsToLaunch(), 1, 12);
       OSD_ThreadPool::Launcher aLauncher(*aPool, aNbThreads);
       if (!aLauncher.HasThreads())
       {
@@ -558,7 +564,7 @@ occ::handle<Transfer_Binder> STEPControl_ActorRead::Transfer(
       }
 
       Message_ProgressScope aTransfer(theProgress, "Transfer STEP root", 2);
-      const int aNbJobs = static_cast<int>(aJobs.Items.size());
+      const int             aNbJobs = static_cast<int>(aJobs.Items.size());
       Message_ProgressScope aPreparation(aTransfer.Next(), "Translate independent solids", aNbJobs);
       std::vector<Message_ProgressRange> aRanges;
       aRanges.reserve(aNbJobs);
@@ -578,7 +584,8 @@ occ::handle<Transfer_Binder> STEPControl_ActorRead::Transfer(
           STEPControl_ActorRead anActor(aStepModel);
           anActor.SetShapeFixParameters(GetShapeFixParameters());
           anActor.SetProcessingFlags(aFlags);
-          auto aProcess = occ::handle<Transfer_TransientProcess>(new Transfer_TransientProcess(512));
+          auto aProcess =
+            occ::handle<Transfer_TransientProcess>(new Transfer_TransientProcess(512));
           aProcess->SetModel(aStepModel);
           aProcess->SetTraceLevel(0);
           aProcess->SetMessenger(new Message_Messenger(occ::handle<Message_Printer>()));
@@ -587,7 +594,7 @@ occ::handle<Transfer_Binder> STEPControl_ActorRead::Transfer(
           // The regular traversal reports representation and unit diagnostics.
           aProcess->Clear();
           aJob.Precision = anActor.myPrecision;
-          aJob.MaxTol = anActor.myMaxTol;
+          aJob.MaxTol    = anActor.myMaxTol;
           if (!anActor.TransferEntity(aJob.Solid, aProcess, aJob.Factors, true, aRanges[theIndex])
                  .IsNull())
           {
@@ -2035,7 +2042,7 @@ occ::handle<TransferBRep_ShapeBinder> STEPControl_ActorRead::TransferEntity(
       {
         // Let the regular path handle shared subshapes before publishing anything.
         const int aNbMapped = aJob.Process->NbMapped();
-        int i = 1;
+        int       i         = 1;
         for (; i <= aNbMapped; ++i)
         {
           if (TP->MapIndex(aJob.Process->Mapped(i)) != 0)

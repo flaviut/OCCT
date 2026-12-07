@@ -651,9 +651,10 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
       {
         const auto& aParam0 = myPoints.Value(theRow, NoV);
         const auto& aParam1 = myPoints.Value(theRow, NoV + 1);
-        myVEdgePntParams.SetValue(theSlot,
-                                  NoV,
-                                  ComputeEdgeParameters(false, aParam0, aParam1, thePoint, aDiffTol));
+        myVEdgePntParams.SetValue(
+          theSlot,
+          NoV,
+          ComputeEdgeParameters(false, aParam0, aParam1, thePoint, aDiffTol));
       }
     };
     fillRow(1, 0);
@@ -670,9 +671,10 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
       {
         const auto& aParam0 = myPoints.Value(NoU, NoV);
         const auto& aParam1 = myPoints.Value(NoU + 1, NoV);
-        myUEdgePntParams.SetValue(1,
-                                  NoV,
-                                  ComputeEdgeParameters(true, aParam0, aParam1, thePoint, aDiffTol));
+        myUEdgePntParams.SetValue(
+          1,
+          NoV,
+          ComputeEdgeParameters(true, aParam0, aParam1, thePoint, aDiffTol));
       }
       for (int NoV = 1; NoV < myvsample; NoV++)
       {
