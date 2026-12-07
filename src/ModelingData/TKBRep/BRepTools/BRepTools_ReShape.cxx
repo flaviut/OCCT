@@ -226,48 +226,67 @@ void BRepTools_ReShape::replace(const TopoDS_Shape&    ashape,
 
 bool BRepTools_ReShape::IsRecorded(const TopoDS_Shape& ashape) const
 {
-  if (ashape.IsNull())
+  TopoDS_Shape shape = ashape;
+  if (myConsiderLocation)
+  {
+    TopLoc_Location nullLoc;
+    shape.Location(nullLoc);
+  }
+  if (shape.IsNull())
   {
     return false;
   }
-  if (!myConsiderLocation || ashape.Location().IsIdentity())
-  {
-    return myShapeToReplacement.IsBound(ashape);
-  }
-  return myShapeToReplacement.IsBound(ashape.Located(TopLoc_Location(), false));
+  return myShapeToReplacement.IsBound(shape);
 }
 
 //=================================================================================================
 
 TopoDS_Shape BRepTools_ReShape::Value(const TopoDS_Shape& ashape) const
 {
+  TopoDS_Shape res;
   if (ashape.IsNull())
   {
-    return {};
+    return res;
   }
-  const auto* aReplacement =
-    !myConsiderLocation || ashape.Location().IsIdentity()
-      ? myShapeToReplacement.Seek(ashape)
-      : myShapeToReplacement.Seek(ashape.Located(TopLoc_Location(), false));
-  if (aReplacement == nullptr)
+  TopoDS_Shape shape = ashape;
+  if (myConsiderLocation)
   {
-    return ashape;
+    TopLoc_Location nullLoc;
+    shape.Location(nullLoc);
   }
 
-  TopoDS_Shape res = aReplacement->Result();
-  if (ashape.Orientation() == TopAbs_REVERSED)
+  bool fromMap = false;
+  if (!myShapeToReplacement.IsBound(shape))
   {
-    res.Reverse();
+    res = shape;
   }
-  // Preserve orientations that the replacement cannot represent on its own.
-  if (ashape.Orientation() == TopAbs_INTERNAL || ashape.Orientation() == TopAbs_EXTERNAL)
+  else
   {
-    res.Orientation(ashape.Orientation());
+    res = myShapeToReplacement(shape).Result();
+    if (shape.Orientation() == TopAbs_REVERSED)
+    {
+      res.Reverse();
+    }
+    fromMap = true;
+  }
+  // for INTERNAL/EXTERNAL, since they are not fully supported, keep orientation
+  if (shape.Orientation() == TopAbs_INTERNAL || shape.Orientation() == TopAbs_EXTERNAL)
+  {
+    res.Orientation(shape.Orientation());
   }
 
   if (myConsiderLocation)
   {
-    res.Location(ashape.Location() * res.Location(), false);
+    // sln 29.11.01 Bug22: Recalculate location of resulting shape in accordance with
+    // whether result is from map or not
+    if (fromMap)
+    {
+      res.Location(ashape.Location() * res.Location(), false);
+    }
+    else
+    {
+      res.Location(ashape.Location(), false);
+    }
   }
 
   return res;
