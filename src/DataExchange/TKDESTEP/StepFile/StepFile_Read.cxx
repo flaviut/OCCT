@@ -75,6 +75,43 @@ struct FileSlice
   size_t Last;
 };
 
+thread_local bool THE_PROBING_SLICE = false;
+
+class SliceProbe
+{
+public:
+  SliceProbe() : myPrevious(THE_PROBING_SLICE) { THE_PROBING_SLICE = true; }
+  ~SliceProbe() { THE_PROBING_SLICE = myPrevious; }
+
+private:
+  bool myPrevious;
+};
+
+size_t literalEnd(std::string_view theFile, size_t theStart)
+{
+  const char aQuote = theFile[theStart];
+  size_t anEnd = theFile.find(aQuote, theStart + 1);
+  if (aQuote == '"')
+  {
+    return anEnd;
+  }
+  // Match the scanner's quoted-text rule, including its legacy apostrophe handling.
+  while (anEnd != std::string_view::npos)
+  {
+    const auto aNext = theFile.find_first_not_of(" \n\r", anEnd + 1);
+    if (aNext == std::string_view::npos)
+    {
+      return aNext;
+    }
+    if (theFile[aNext] == ')' || theFile[aNext] == ',')
+    {
+      return anEnd;
+    }
+    anEnd = theFile.find(aQuote, anEnd + 1);
+  }
+  return anEnd;
+}
+
 // Split only at top-level statement boundaries, never inside literals or comments.
 std::vector<FileSlice> splitData(std::string_view theFile, size_t theJobs)
 {
@@ -87,19 +124,11 @@ std::vector<FileSlice> splitData(std::string_view theFile, size_t theJobs)
     const char aChar = theFile[i];
     if (aChar == '\'' || aChar == '"')
     {
-      do
+      i = literalEnd(theFile, i);
+      if (i == std::string_view::npos)
       {
-        i = theFile.find(aChar, i + 1);
-        if (i == std::string_view::npos)
-        {
-          return {};
-        }
-        if (aChar != '\'' || i + 1 == theFile.size() || theFile[i + 1] != aChar)
-        {
-          break;
-        }
-        ++i;
-      } while (true);
+        return {};
+      }
       continue;
     }
     if (aChar == '/' && i + 1 < theFile.size() && theFile[i + 1] == '*')
@@ -216,6 +245,7 @@ RecordBatch parseSlices(std::istream& theStream)
     }
     std::istringstream aStream(aFragment);
     auto aRecords = std::make_unique<StepFile_ReadData>();
+    SliceProbe aProbe;
     try
     {
       OCC_CATCH_SIGNALS
@@ -239,7 +269,7 @@ RecordBatch parseSlices(std::istream& theStream)
 
 void StepFile_Interrupt(const char* theErrorMessage, const bool theIsFail)
 {
-  if (theErrorMessage == nullptr)
+  if (theErrorMessage == nullptr || THE_PROBING_SLICE)
   {
     return;
   }
