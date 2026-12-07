@@ -169,11 +169,12 @@ void Interface_FileReaderTool::SetEntities()
   int num;
   thenbreps = 0;
   thenbrep0 = 0;
+  occ::handle<Interface_Check> aScratch = new Interface_Check;
 
   for (num = thereader->FindNextRecord(0); num > 0; num = thereader->FindNextRecord(num))
   {
     occ::handle<Standard_Transient> newent;
-    occ::handle<Interface_Check>    ach = new Interface_Check;
+    occ::handle<Interface_Check> ach = aScratch;
     if (!Recognize(num, ach, newent))
     {
       newent = UnknownEntity();
@@ -198,6 +199,15 @@ void Interface_FileReaderTool::SetEntities()
       thereports->SetValue(num, new Interface_ReportEntity(ach, newent));
     }
     thereader->BindEntity(num, newent);
+    ach.Nullify();
+    if (aScratch->GetRefCount() == 1)
+    {
+      aScratch->Clear();
+    }
+    else
+    {
+      aScratch = new Interface_Check;
+    }
   }
 }
 
@@ -340,7 +350,7 @@ void Interface_FileReaderTool::LoadModel(const occ::handle<Interface_InterfaceMo
 
         //    Reading under crash protection
         //    (also does AddEntity but not SetReportEntity)
-        anent = LoadedEntity(num);
+        anent = loadEntity(num, ach);
 
         //     Unprotected reading : useful for working with dbx
         ////    else
@@ -526,8 +536,28 @@ void Interface_FileReaderTool::LoadModel(const occ::handle<Interface_InterfaceMo
 
 occ::handle<Standard_Transient> Interface_FileReaderTool::LoadedEntity(const int num)
 {
-  occ::handle<Standard_Transient>     anent = thereader->BoundEntity(num);
-  occ::handle<Interface_Check>        ach   = new Interface_Check(anent);
+  occ::handle<Interface_Check> aScratch = new Interface_Check;
+  return loadEntity(num, aScratch);
+}
+
+//=================================================================================================
+
+occ::handle<Standard_Transient> Interface_FileReaderTool::loadEntity(
+  const int num,
+  occ::handle<Interface_Check>& theScratch)
+{
+  // Reuse diagnostics only if the last record did not retain them.
+  if (theScratch->GetRefCount() == 1)
+  {
+    theScratch->Clear();
+  }
+  else
+  {
+    theScratch = new Interface_Check;
+  }
+  occ::handle<Standard_Transient> anent = thereader->BoundEntity(num);
+  theScratch->SetEntity(anent);
+  occ::handle<Interface_Check> ach = theScratch;
   occ::handle<Interface_ReportEntity> rep; // entite Report, s il y a lieu
   int                                 irep = 0;
   // int nbe  = 0; svv #2
