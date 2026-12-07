@@ -86,13 +86,6 @@ public:
   Standard_EXPORT Interface_EntityIterator
     Sharings(const occ::handle<Standard_Transient>& ent) const;
 
-  //! Copies up to theCapacity sharings of the given type in graph order.
-  //! Returns the number copied to the caller's buffer.
-  Standard_EXPORT int SelectSharings(const occ::handle<Standard_Transient>& theEntity,
-                                     const occ::handle<Standard_Type>&      theType,
-                                     occ::handle<Standard_Transient>*       theOutput,
-                                     int                                    theCapacity) const;
-
   //! Returns the count of Sharing Entities of an Entity, which
   //! are Kind of a given Type
   Standard_EXPORT int NbTypedSharings(const occ::handle<Standard_Transient>& ent,

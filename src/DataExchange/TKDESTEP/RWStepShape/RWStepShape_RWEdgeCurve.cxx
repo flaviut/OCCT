@@ -48,9 +48,11 @@ template <typename StepShapeType>
 occ::handle<StepShapeType> GetSharing(const occ::handle<Standard_Transient>& theStepEntity,
                                       const Interface_ShareTool&             theShareTool)
 {
-  occ::handle<Standard_Transient> aSharing;
-  theShareTool.SelectSharings(theStepEntity, STANDARD_TYPE(StepShapeType), &aSharing, 1);
-  return occ::down_cast<StepShapeType>(aSharing);
+  Interface_EntityIterator aSharedEntitiesIt = theShareTool.Sharings(theStepEntity);
+  aSharedEntitiesIt.SelectType(STANDARD_TYPE(StepShapeType), true);
+  return aSharedEntitiesIt.NbEntities() == 0
+           ? occ::handle<StepShapeType>{}
+           : occ::down_cast<StepShapeType>(aSharedEntitiesIt.Value());
 }
 
 // ================================================================
@@ -224,20 +226,22 @@ void RWStepShape_RWEdgeCurve::Check(const occ::handle<StepShape_EdgeCurve>& theE
   }
 
   // 2- Two-Manifold Topology
-  occ::handle<Standard_Transient> aSharings[3];
-  if (theShareTool.SelectSharings(theEdgeCurve, STANDARD_TYPE(StepShape_OrientedEdge), aSharings, 3)
-      != 2)
+  Interface_EntityIterator aSharedEntitiesIt = theShareTool.Sharings(theEdgeCurve);
+  aSharedEntitiesIt.SelectType(STANDARD_TYPE(StepShape_OrientedEdge), true);
+  if (aSharedEntitiesIt.NbEntities() != 2)
   {
     return;
   }
 
   const occ::handle<StepShape_OrientedEdge> anOrientedEdge1 =
-    occ::down_cast<StepShape_OrientedEdge>(aSharings[0]);
+    occ::down_cast<StepShape_OrientedEdge>(aSharedEntitiesIt.Value());
   const bool aFaceBoundOrientation1 = GetFaceBoundOrientation(anOrientedEdge1, theShareTool);
   const bool anIsCumulated1         = aFaceBoundOrientation1 != anOrientedEdge1->Orientation();
 
+  aSharedEntitiesIt.Next();
+
   const occ::handle<StepShape_OrientedEdge> anOrientedEdge2 =
-    occ::down_cast<StepShape_OrientedEdge>(aSharings[1]);
+    occ::down_cast<StepShape_OrientedEdge>(aSharedEntitiesIt.Value());
   const bool aFaceBoundOrientation2 = GetFaceBoundOrientation(anOrientedEdge2, theShareTool);
   const bool anIsCumulated2         = aFaceBoundOrientation2 != anOrientedEdge2->Orientation();
 
