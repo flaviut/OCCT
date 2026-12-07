@@ -23,6 +23,8 @@
 #include "RWStepShape_RWEdgeCurve.pxx"
 
 #include <Interface_EntityIterator.hxx>
+#include <Interface_Graph.hxx>
+#include <Interface_InterfaceModel.hxx>
 #include <Interface_ShareTool.hxx>
 #include <Precision.hxx>
 #include <StepData_StepReaderData.hxx>
@@ -58,6 +60,24 @@ occ::handle<StepShapeType> GetSharing(const occ::handle<Standard_Transient>& the
   return {};
 }
 
+// Report entities can replace the content used by the forward graph.
+bool hasForwardRef(const occ::handle<Standard_Transient>& theEntity,
+                   const Interface_ShareTool& theShareTool,
+                   bool theHasDirectRef)
+{
+  const Interface_Graph& aGraph = theShareTool.Graph();
+  const int aNumber = aGraph.EntityNumber(theEntity);
+  if (aNumber == 0)
+  {
+    return false;
+  }
+  if (aGraph.Model()->IsRedefinedContent(aNumber))
+  {
+    return theShareTool.IsShared(theEntity);
+  }
+  return theHasDirectRef;
+}
+
 // ================================================================
 // Function : GetFaceBoundOrientation
 // Purpose  : Returns an orientation of face bound sharing
@@ -67,14 +87,14 @@ occ::handle<StepShapeType> GetSharing(const occ::handle<Standard_Transient>& the
 bool GetFaceBoundOrientation(const occ::handle<StepShape_OrientedEdge>& theOrientedEdge,
                              const Interface_ShareTool&                 theShareTool)
 {
-  if (theOrientedEdge->EdgeElement().IsNull())
+  if (!hasForwardRef(theOrientedEdge, theShareTool, !theOrientedEdge->EdgeElement().IsNull()))
   {
     return true;
   }
 
   const occ::handle<StepShape_EdgeLoop> anEdgeLoop =
     GetSharing<StepShape_EdgeLoop>(theOrientedEdge, theShareTool);
-  if (anEdgeLoop.IsNull() || anEdgeLoop->NbEdgeList() == 0)
+  if (anEdgeLoop.IsNull() || !theShareTool.IsShared(anEdgeLoop))
   {
     return true;
   }
@@ -222,9 +242,9 @@ void RWStepShape_RWEdgeCurve::Check(const occ::handle<StepShape_EdgeCurve>& theE
       "Two instances of Vertex have equal (within uncertainty) coordinates");
   }
 
-  // These are precisely the non-null references listed by Share().
-  if (theEdgeCurve->EdgeStart().IsNull() && theEdgeCurve->EdgeEnd().IsNull()
-      && theEdgeCurve->EdgeGeometry().IsNull())
+  const bool hasDirectRef = !theEdgeCurve->EdgeStart().IsNull() || !theEdgeCurve->EdgeEnd().IsNull()
+                            || !theEdgeCurve->EdgeGeometry().IsNull();
+  if (!hasForwardRef(theEdgeCurve, theShareTool, hasDirectRef))
   {
     theMessageTool->AddFail("ERROR: EdgeCurve not referenced");
     return;
