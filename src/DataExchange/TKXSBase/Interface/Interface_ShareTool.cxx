@@ -126,29 +126,6 @@ Interface_EntityIterator Interface_ShareTool::Sharings(
   return theHGraph->Graph().Sharings(ent);
 }
 
-Interface_EntityIterator Interface_ShareTool::Sharings(
-  const occ::handle<Standard_Transient>& theEntity,
-  const occ::handle<Standard_Type>&      theType) const
-{
-  Interface_EntityIterator aResult;
-  const Interface_Graph&   aGraph  = Graph();
-  const int                aNumber = aGraph.EntityNumber(theEntity);
-  if (aNumber == 0)
-  {
-    return aResult;
-  }
-
-  for (const int aSharing : aGraph.SharingTable()->Value(aNumber))
-  {
-    const auto& anEntity = aGraph.Entity(aSharing);
-    if (!anEntity.IsNull() && anEntity->IsKind(theType))
-    {
-      aResult.AddItem(anEntity);
-    }
-  }
-  return aResult;
-}
-
 int Interface_ShareTool::NbTypedSharings(const occ::handle<Standard_Transient>& ent,
                                          const occ::handle<Standard_Type>&      atype) const
 {

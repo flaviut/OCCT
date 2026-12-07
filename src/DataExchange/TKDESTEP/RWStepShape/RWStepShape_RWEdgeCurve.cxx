@@ -48,7 +48,8 @@ template <typename StepShapeType>
 occ::handle<StepShapeType> GetSharing(const occ::handle<Standard_Transient>& theStepEntity,
                                       const Interface_ShareTool&             theShareTool)
 {
-  auto aSharedEntitiesIt = theShareTool.Sharings(theStepEntity, STANDARD_TYPE(StepShapeType));
+  Interface_EntityIterator aSharedEntitiesIt = theShareTool.Sharings(theStepEntity);
+  aSharedEntitiesIt.SelectType(STANDARD_TYPE(StepShapeType), true);
   return aSharedEntitiesIt.NbEntities() == 0
            ? occ::handle<StepShapeType>{}
            : occ::down_cast<StepShapeType>(aSharedEntitiesIt.Value());
@@ -225,8 +226,8 @@ void RWStepShape_RWEdgeCurve::Check(const occ::handle<StepShape_EdgeCurve>& theE
   }
 
   // 2- Two-Manifold Topology
-  auto aSharedEntitiesIt =
-    theShareTool.Sharings(theEdgeCurve, STANDARD_TYPE(StepShape_OrientedEdge));
+  Interface_EntityIterator aSharedEntitiesIt = theShareTool.Sharings(theEdgeCurve);
+  aSharedEntitiesIt.SelectType(STANDARD_TYPE(StepShape_OrientedEdge), true);
   if (aSharedEntitiesIt.NbEntities() != 2)
   {
     return;
