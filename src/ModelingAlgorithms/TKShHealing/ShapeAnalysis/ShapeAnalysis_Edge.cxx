@@ -820,6 +820,7 @@ bool ShapeAnalysis_Edge::CheckSameParameter(const TopoDS_Edge& edge,
 
     BRepLib_ValidateEdge aValidateEdge(aGAC, ACS, SameParameter);
     aValidateEdge.SetExactMethod(theExact && SameParameter);
+    aValidateEdge.SetParallel(theExact && SameParameter);
     aValidateEdge.SetControlPointsNumber(NbControl - 1);
     aValidateEdge.Process();
     aValidateEdge.UpdateTolerance(maxdev);
