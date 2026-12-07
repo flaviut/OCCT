@@ -464,7 +464,6 @@ private:
   NCollection_Array1<int>                         theidents;
   NCollection_Array1<int>                         thetypes;
   NCollection_IndexedMap<TCollection_AsciiString> thenametypes;
-  NCollection_DataMap<const char*, int> myLastTypeAtAddress;
   NCollection_DataMap<int, int>                   themults;
   int                                             thenbents;
   int                                             thelastn;

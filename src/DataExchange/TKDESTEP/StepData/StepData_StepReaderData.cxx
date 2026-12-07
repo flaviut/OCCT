@@ -387,12 +387,7 @@ void StepData_StepReaderData::SetRecord(const int         num,
     thenbents++; // total number of proper file terms
   }
 
-  int& aTypeIndex = myLastTypeAtAddress.TryBound(type, 0);
-  if (aTypeIndex == 0 || strcmp(type, thenametypes.FindKey(aTypeIndex).ToCString()) != 0)
-  {
-    aTypeIndex = thenametypes.Add(TCollection_AsciiString(type));
-  }
-  thetypes.ChangeValue(num) = aTypeIndex;
+  thetypes.ChangeValue(num) = thenametypes.Add(TCollection_AsciiString(type));
 
   if (ident[0] == '$')
   {

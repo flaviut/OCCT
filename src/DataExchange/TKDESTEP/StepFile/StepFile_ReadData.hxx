@@ -20,8 +20,6 @@
 #include <Standard_Handle.hxx>
 #include <Standard_DefineAlloc.hxx>
 #include <NCollection_IncAllocator.hxx>
-#include <NCollection_DataMap.hxx>
-#include <string_view>
 
 #include <Interface_ParamType.hxx>
 
@@ -217,8 +215,6 @@ public:
   const char* GetLastError() const;
 
 private:
-  const char* internType(const char* theType);
-
   //! Prepare text to analyze
   const char* RecordNewText(const char* theText);
 
@@ -236,7 +232,6 @@ private:
   void PrintRecord(Record* theRecord);
 
 private:
-  NCollection_DataMap<std::string_view, const char*> myTypes;
   NCollection_IncAllocator myTextAlloc;  //!< Allocator for store text
   NCollection_IncAllocator myOtherAlloc; //!< Allocator for internal tools
   int                      myModePrint;  //!< Control print output (for call from yacc)

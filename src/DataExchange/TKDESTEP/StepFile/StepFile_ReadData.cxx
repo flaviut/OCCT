@@ -219,7 +219,7 @@ void StepFile_ReadData::RecordType()
     myCurRec->myFirst = nullptr;
     myCurRec->myLast  = nullptr;
   }
-  myCurRec->myType = internType(myResText);
+  GetResultText(&myCurRec->myType);
   myYaRec = myNumSub = 0;
 }
 
@@ -396,7 +396,6 @@ void StepFile_ReadData::ClearRecorder(const int theMode)
   if (theMode & 2)
   {
     myResText = nullptr;
-    myTypes.Clear();
     myTextAlloc.Reset(true);
   }
 }
@@ -446,12 +445,7 @@ bool StepFile_ReadData::GetRecordDescription(const char** theIdent,
 
 void StepFile_ReadData::RecordTypeText()
 {
-  myCurrType = internType(myResText);
-}
-
-const char* StepFile_ReadData::internType(const char* theType)
-{
-  return myTypes.TryBound(std::string_view(theType), theType);
+  GetResultText(&myCurrType);
 }
 
 //=================================================================================================
