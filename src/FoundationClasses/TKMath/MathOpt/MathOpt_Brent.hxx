@@ -41,18 +41,20 @@ using namespace MathUtils;
 //! @param theFunc function to minimize
 //! @param theLower lower bound of search interval
 //! @param theUpper upper bound of search interval
+//! @param theInitial starting point in the interval
 //! @param theConfig solver configuration
 //! @return result containing minimum location and value
 template <typename Function>
 ScalarResult Brent(Function&     theFunc,
                    double        theLower,
                    double        theUpper,
-                   const Config& theConfig = Config())
+                   double        theInitial,
+                   const Config& theConfig)
 {
   ScalarResult aResult;
 
   if (!Utils::IsValidConfig(theConfig) || !std::isfinite(theLower) || !std::isfinite(theUpper)
-      || theLower >= theUpper)
+      || theLower >= theUpper || !(theLower <= theInitial && theInitial <= theUpper))
   {
     aResult.Status = Status::InvalidInput;
     return aResult;
@@ -61,8 +63,7 @@ ScalarResult Brent(Function&     theFunc,
   double aA = theLower;
   double aB = theUpper;
 
-  // Initial point using golden section
-  double aX = aA + MathUtils::THE_GOLDEN_SECTION * (aB - aA);
+  double aX = theInitial;
   double aW = aX;
   double aV = aX;
 
@@ -212,6 +213,19 @@ ScalarResult Brent(Function&     theFunc,
   aResult.Root   = aX;
   aResult.Value  = aFx;
   return aResult;
+}
+
+template <typename Function>
+ScalarResult Brent(Function&     theFunc,
+                   double        theLower,
+                   double        theUpper,
+                   const Config& theConfig = Config())
+{
+  return Brent(theFunc,
+               theLower,
+               theUpper,
+               theLower + MathUtils::THE_GOLDEN_SECTION * (theUpper - theLower),
+               theConfig);
 }
 
 //! Golden section search for 1D minimization.

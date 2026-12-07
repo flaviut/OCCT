@@ -1439,8 +1439,12 @@ bool MinComputing(GeomLib_CheckCurveOnSurface_TargetFunc& theFunction,
   }
 
   // Sample the interval and refine each bracket rather than running a separate swarm.
-  NCollection_LinearVector<std::pair<double, double>> aBrackets(theNbControlPoints);
-  std::array<double, 2>                               aPreviousValues{};
+  struct Bracket
+  {
+    double First, Last, Seed, Value;
+  };
+  NCollection_LinearVector<Bracket> aBrackets(theNbControlPoints);
+  std::array<double, 2> aPreviousValues{};
 
   for (int aCount = 0; aCount < theNbControlPoints; ++aCount)
   {
@@ -1461,17 +1465,17 @@ bool MinComputing(GeomLib_CheckCurveOnSurface_TargetFunc& theFunction,
 
     if (aCount == 1 && aPreviousValues[1] <= aVal)
     {
-      aBrackets.Append(std::make_pair(0.0, aNormalizedParam));
+      aBrackets.Append(Bracket{0.0, aNormalizedParam, 0.0, aPreviousValues[1]});
     }
     if (aCount >= 2 && aPreviousValues[1] <= aPreviousValues[0] && aPreviousValues[1] <= aVal
         && (aPreviousValues[1] < aPreviousValues[0] || aPreviousValues[1] < aVal))
     {
-      aBrackets.Append(
-        std::make_pair(double(aCount - 2) / (theNbControlPoints - 1), aNormalizedParam));
+      aBrackets.Append(Bracket{double(aCount - 2) / (theNbControlPoints - 1),
+                               aNormalizedParam, 0.5, aPreviousValues[1]});
     }
     if (aCount == theNbControlPoints - 1 && aVal <= aPreviousValues[1])
     {
-      aBrackets.Append(std::make_pair(double(aCount - 1) / (theNbControlPoints - 1), 1.0));
+      aBrackets.Append(Bracket{double(aCount - 1) / (theNbControlPoints - 1), 1.0, 1.0, aVal});
     }
     aPreviousValues[0] = aPreviousValues[1];
     aPreviousValues[1] = aVal;
@@ -1482,14 +1486,19 @@ bool MinComputing(GeomLib_CheckCurveOnSurface_TargetFunc& theFunction,
     }
   }
   // Refine distinct local minima before comparing their values.
-  for (const auto& [aFirst, aLast] : aBrackets)
+  for (const auto& [aFirst, aLast, aSeed, aSeedValue] : aBrackets)
   {
     const MathUtils::Domain1D aBracket(aDomain.Lerp(aFirst), aDomain.Lerp(aLast));
     if (aBracket.Length() <= 0.0)
     {
       continue;
     }
-    auto              aLocal = MathUtils::MakeScalar([&](double theParameter, double& theValue) {
+    auto aLocal = MathUtils::MakeScalar([&](double theParameter, double& theValue) {
+      if (theParameter == aSeed)
+      {
+        theValue = aSeedValue;
+        return true;
+      }
       const double aParameter = aBracket.Lerp(theParameter);
       if (!theFunction.Value(aParameter, theValue))
       {
@@ -1504,7 +1513,7 @@ bool MinComputing(GeomLib_CheckCurveOnSurface_TargetFunc& theFunction,
     });
     MathUtils::Config aConfig;
     aConfig.XTolerance  = Precision::PConfusion() / std::max(1.0, aBracket.Length());
-    const auto aMinimum = MathOpt::Brent(aLocal, 0.0, 1.0, aConfig);
+    const auto aMinimum = MathOpt::Brent(aLocal, 0.0, 1.0, aSeed, aConfig);
     if (!aMinimum.IsDone())
     {
       return false;
