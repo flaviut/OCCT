@@ -815,10 +815,12 @@ void Extrema_GenExtPS::BuildRows(const gp_Pnt&            thePoint,
         aVE1.Parameter(aU[1], aV[1]);
         aVPar = 0.5 * (aV[0] + aV[1]);
 
-        auto& aParam = aFaceRow[NoV];
-        aParam.SetParameters(aUPar, aVPar, theSurface.Value(aUPar, aVPar));
+        Extrema_POnSurfParams aParam(aUPar, aVPar, theSurface.Value(aUPar, aVPar));
+
         aParam.SetElementType(Extrema_Face);
+        aParam.SetSqrDistance(thePoint.SquareDistance(aParam.Value()));
         aParam.SetIndices(NoU, NoV);
+        aFaceRow[NoV] = aParam;
       }
     }
     std::swap(aVPrev, aVNext);
