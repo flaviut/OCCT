@@ -1007,18 +1007,17 @@ void Extrema_GenExtPS::BuildTree()
 
 void Extrema_GenExtPS::FindSolution(const gp_Pnt& /*P*/, const Extrema_POnSurfParams& theParams)
 {
-  math_Vector aTol(1, 2);
-  aTol(1) = mytolu;
-  aTol(2) = mytolv;
-  math_FunctionSetRoot aSolver(myF, aTol);
-  solveSeed(theParams, myF, aSolver);
+  solveSeed(theParams, myF);
   myDone = true;
 }
 
 void Extrema_GenExtPS::solveSeed(const Extrema_POnSurfParams& theParams,
-                                 Extrema_FuncPSNorm&          theFunction,
-                                 math_FunctionSetRoot&        theSolver) const
+                                 Extrema_FuncPSNorm&          theFunction) const
 {
+  math_Vector Tol(1, 2);
+  Tol(1) = mytolu;
+  Tol(2) = mytolv;
+
   math_Vector UV(1, 2);
   theParams.Parameter(UV(1), UV(2));
 
@@ -1028,7 +1027,8 @@ void Extrema_GenExtPS::solveSeed(const Extrema_POnSurfParams& theParams,
   UVsup(1) = myusup;
   UVsup(2) = myvsup;
 
-  theSolver.Perform(theFunction, UV, UVinf, UVsup);
+  math_FunctionSetRoot S(theFunction, Tol);
+  S.Perform(theFunction, UV, UVinf, UVsup);
 }
 
 void Extrema_GenExtPS::SetFlag(const Extrema_ExtFlag F)
@@ -1200,10 +1200,6 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
           aLauncher.Perform(0, aChunks, [&](int, int theChunk) {
             const auto         aSurface = myS->ShallowCopy();
             Extrema_FuncPSNorm aFunction(P, *aSurface);
-            math_Vector        aTol(1, 2);
-            aTol(1) = mytolu;
-            aTol(2) = mytolv;
-            math_FunctionSetRoot aSolver(aFunction, aTol);
             auto&              aPoints = aResults[theChunk];
             const size_t       aFirst  = aSeeds.size() * theChunk / aChunks;
             const size_t       aLast   = aSeeds.size() * (theChunk + 1) / aChunks;
@@ -1211,7 +1207,7 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
             for (size_t i = aFirst; i < aLast; ++i)
             {
               aFunction.SetPoint(P);
-              solveSeed(*aSeeds[i], aFunction, aSolver);
+              solveSeed(*aSeeds[i], aFunction);
               if (aFunction.NbExt() > 0)
               {
                 aPoints.push_back(aFunction.Point(1));
