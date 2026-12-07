@@ -84,7 +84,6 @@
 #include <StepRepr_Transformation.hxx>
 #include <StepShape_AdvancedBrepShapeRepresentation.hxx>
 #include <StepShape_BrepWithVoids.hxx>
-#include <StepShape_ClosedShell.hxx>
 #include <StepShape_ContextDependentShapeRepresentation.hxx>
 #include <StepShape_EdgeBasedWireframeModel.hxx>
 #include <StepShape_EdgeBasedWireframeShapeRepresentation.hxx>
@@ -144,7 +143,6 @@
 #include <StepShape_GeometricSetSelect.hxx>
 
 #include <algorithm>
-#include <numeric>
 #include <vector>
 
 IMPLEMENT_STANDARD_RTTIEXT(STEPControl_ActorRead, Transfer_ActorOfTransientProcess)
@@ -568,18 +566,7 @@ occ::handle<Transfer_Binder> STEPControl_ActorRead::Transfer(
       {
         aRanges.push_back(aPreparation.Next());
       }
-      // Start large shells first so they do not leave the other workers idle at the end.
-      std::vector<int> aJobOrder(aNbJobs);
-      std::iota(aJobOrder.begin(), aJobOrder.end(), 0);
-      auto cost = [&](int theIndex) {
-        const auto aShell = aJobs.Items[theIndex].Solid->Outer();
-        return aShell.IsNull() ? 0 : aShell->NbCfsFaces();
-      };
-      std::stable_sort(aJobOrder.begin(), aJobOrder.end(), [&](int theLeft, int theRight) {
-        return cost(theLeft) > cost(theRight);
-      });
-      aLauncher.Perform(0, aNbJobs, [&](int, int thePosition) {
-        const int theIndex = aJobOrder[thePosition];
+      aLauncher.Perform(0, aNbJobs, [&](int, int theIndex) {
         SolidJob& aJob = aJobs.Items[theIndex];
         if (aJob.Rep.IsNull() || aRanges[theIndex].UserBreak())
         {
