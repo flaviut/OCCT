@@ -598,8 +598,8 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
     }
 
     myFacePntParams.Resize(0, myusample, 0, myvsample, false);
-    myUEdgePntParams.Resize(1, myusample - 1, 1, myvsample, false);
-    myVEdgePntParams.Resize(1, myusample, 1, myvsample - 1, false);
+    myUEdgePntParams.Resize(1, 1, 1, myvsample, false);
+    myVEdgePntParams.Resize(0, 1, 1, myvsample - 1, false);
 
     // Fill boundary with negative square distance.
     // It is used for computation of Maximum.
@@ -640,51 +640,46 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
     // Step 2. Compute distances to edges.
     // Assume UEdge(i, j) = { Point(i, j); Point(i + 1, j    ) }
     // Assume VEdge(i, j) = { Point(i, j); Point(i,     j + 1) }
-    for (int NoU = 1; NoU <= myusample; NoU++)
-    {
-      for (int NoV = 1; NoV <= myvsample; NoV++)
-      {
-        const Extrema_POnSurfParams& aParam0 = myPoints.Value(NoU, NoV);
-
-        if (NoU < myusample)
-        {
-          // Compute parameters to UEdge.
-          const Extrema_POnSurfParams& aParam1 = myPoints.Value(NoU + 1, NoV);
-          const Extrema_POnSurfParams& anEdgeParam =
-            ComputeEdgeParameters(true, aParam0, aParam1, thePoint, aDiffTol);
-
-          myUEdgePntParams.SetValue(NoU, NoV, anEdgeParam);
-        }
-
-        if (NoV < myvsample)
-        {
-          // Compute parameters to VEdge.
-          const Extrema_POnSurfParams& aParam1 = myPoints.Value(NoU, NoV + 1);
-          const Extrema_POnSurfParams& anEdgeParam =
-            ComputeEdgeParameters(false, aParam0, aParam1, thePoint, aDiffTol);
-
-          myVEdgePntParams.SetValue(NoU, NoV, anEdgeParam);
-        }
-      }
-    }
-
     // Step 3. Compute distances to faces.
     // Assume myFacePntParams(i, j) =
     // { Point(i, j); Point(i + 1, j); Point(i + 1, j + 1); Point(i, j + 1) }
     //   Or
     // { UEdge(i, j); VEdge(i + 1, j); UEdge(i, j + 1); VEdge(i, j) }
+    // Each face row needs one U-edge row and two adjacent V-edge rows.
+    auto fillRow = [&](int theRow, int theSlot) {
+      for (int NoV = 1; NoV < myvsample; ++NoV)
+      {
+        const auto& aParam0 = myPoints.Value(theRow, NoV);
+        const auto& aParam1 = myPoints.Value(theRow, NoV + 1);
+        myVEdgePntParams.SetValue(theSlot,
+                                  NoV,
+                                  ComputeEdgeParameters(false, aParam0, aParam1, thePoint, aDiffTol));
+      }
+    };
+    fillRow(1, 0);
+
     double aSqrDist01;
     double aDiffDist;
     bool   isOut;
 
     for (int NoU = 1; NoU < myusample; NoU++)
     {
+      const int aSlot = (NoU - 1) % 2;
+      fillRow(NoU + 1, 1 - aSlot);
+      for (int NoV = 1; NoV <= myvsample; ++NoV)
+      {
+        const auto& aParam0 = myPoints.Value(NoU, NoV);
+        const auto& aParam1 = myPoints.Value(NoU + 1, NoV);
+        myUEdgePntParams.SetValue(1,
+                                  NoV,
+                                  ComputeEdgeParameters(true, aParam0, aParam1, thePoint, aDiffTol));
+      }
       for (int NoV = 1; NoV < myvsample; NoV++)
       {
-        const Extrema_POnSurfParams& aUE0 = myUEdgePntParams.Value(NoU, NoV);
-        const Extrema_POnSurfParams& aUE1 = myUEdgePntParams.Value(NoU, NoV + 1);
-        const Extrema_POnSurfParams& aVE0 = myVEdgePntParams.Value(NoU, NoV);
-        const Extrema_POnSurfParams& aVE1 = myVEdgePntParams.Value(NoU + 1, NoV);
+        const Extrema_POnSurfParams& aUE0 = myUEdgePntParams.Value(1, NoV);
+        const Extrema_POnSurfParams& aUE1 = myUEdgePntParams.Value(1, NoV + 1);
+        const Extrema_POnSurfParams& aVE0 = myVEdgePntParams.Value(aSlot, NoV);
+        const Extrema_POnSurfParams& aVE1 = myVEdgePntParams.Value(1 - aSlot, NoV);
 
         aSqrDist01 = aUE0.Value().SquareDistance(aUE1.Value());
         aDiffDist  = std::abs(aUE0.GetSqrDistance() - aUE1.GetSqrDistance());
