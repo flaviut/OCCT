@@ -56,13 +56,17 @@ const Interface_FileParameter& Interface_ParamList::Value(const int theIndex) co
 
 Interface_FileParameter& Interface_ParamList::ChangeValue(const int theIndex)
 {
-  int ind = theIndex - 1;
-  if (ind >= myVector.Length())
+  const int anIndex = theIndex - 1;
+  const int aLength = myVector.Length();
+  if (anIndex < aLength)
   {
-    Interface_FileParameter aFP;
-    myVector.SetValue(ind, aFP);
+    return myVector.ChangeValue(anIndex);
   }
-  return myVector.ChangeValue(ind);
+  if (anIndex == aLength)
+  {
+    return myVector.Appended();
+  }
+  return myVector.SetValue(anIndex, Interface_FileParameter());
 }
 
 void Interface_ParamList::Clear()
