@@ -1580,7 +1580,7 @@ bool StepData_StepReaderData::ReadEntity(const int                         num,
     {
       if (nent > 0)
       {
-        occ::handle<Standard_Transient> entent = BoundEntity(nent);
+        const auto& entent = BoundEntity(nent);
         if (entent.IsNull() || !entent->IsKind(atype))
         {
           errmess = "Parameter n0.%d (%s) : Entity has illegal type";
