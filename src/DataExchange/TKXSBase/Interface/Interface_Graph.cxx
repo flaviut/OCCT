@@ -563,27 +563,40 @@ bool Interface_Graph::HasShareErrors(const occ::handle<Standard_Transient>& ent)
   return theflags.Value(num, Graph_ShareError);
 }
 
+bool Interface_Graph::selectShared(const occ::handle<Standard_Transient>& theEntity,
+                                   occ::handle<Standard_Transient>&       theContent,
+                                   occ::handle<Interface_GeneralModule>&  theModule,
+                                   int&                                   theCase) const
+{
+  const int aNumber = EntityNumber(theEntity);
+  if (aNumber == 0)
+  {
+    return false;
+  }
+
+  const auto aReport = themodel->ReportEntity(aNumber);
+  theContent = !aReport.IsNull() && aReport->HasNewContent() ? aReport->Content() : theEntity;
+  return themodel->GTool()->Select(theContent, theModule, theCase);
+}
+
+bool Interface_Graph::HasShared(const occ::handle<Standard_Transient>& theEntity) const
+{
+  occ::handle<Standard_Transient>      aContent;
+  occ::handle<Interface_GeneralModule> aModule;
+  int                                  aCase;
+  return selectShared(theEntity, aContent, aModule, aCase)
+         && aModule->HasShared(themodel, aCase, aContent);
+}
+
 Interface_EntityIterator Interface_Graph::Shareds(const occ::handle<Standard_Transient>& ent) const
 {
-  Interface_EntityIterator iter;
-  int                      num = EntityNumber(ent);
-  if (!num)
+  Interface_EntityIterator             iter;
+  occ::handle<Standard_Transient>      aContent;
+  occ::handle<Interface_GeneralModule> aModule;
+  int                                  aCase;
+  if (selectShared(ent, aContent, aModule, aCase))
   {
-    return iter;
-  }
-
-  occ::handle<Standard_Transient> aCurEnt = ent;
-  if (themodel->IsRedefinedContent(num))
-  {
-    aCurEnt = themodel->ReportEntity(num)->Content();
-  }
-
-  // if (num == 0)  throw Standard_DomainError("Interface : Shareds");
-  occ::handle<Interface_GeneralModule> module;
-  int                                  CN;
-  if (themodel->GTool()->Select(aCurEnt, module, CN))
-  {
-    module->FillShared(themodel, CN, aCurEnt, iter);
+    aModule->FillShared(themodel, aCase, aContent, iter);
   }
   return iter;
 }

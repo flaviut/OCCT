@@ -40,6 +40,15 @@ void Interface_GeneralModule::FillShared(const occ::handle<Interface_InterfaceMo
   FillSharedCase(casenum, ent, iter);
 } // Par defaut, model ne sert pas
 
+bool Interface_GeneralModule::HasShared(const occ::handle<Interface_InterfaceModel>& theModel,
+                                        const int                                    theCase,
+                                        const occ::handle<Standard_Transient>& theEntity) const
+{
+  Interface_EntityIterator anIter;
+  FillShared(theModel, theCase, theEntity, anIter);
+  return anIter.NbEntities() > 0;
+}
+
 void Interface_GeneralModule::Share(Interface_EntityIterator&              iter,
                                     const occ::handle<Standard_Transient>& shared) const
 {

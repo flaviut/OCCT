@@ -1472,6 +1472,45 @@ void RWStepAP214_GeneralModule::FillShared (const occ::handle<Interface_Interfac
 
 //=================================================================================================
 
+bool RWStepAP214_GeneralModule::HasShared(const occ::handle<Interface_InterfaceModel>& theModel,
+                                          const int                                    theCase,
+                                          const occ::handle<Standard_Transient>& theEntity) const
+{
+  if (theCase == 116 && occ::is_instance<StepShape_EdgeCurve>(theEntity))
+  {
+    const auto* anEdge = static_cast<const StepShape_EdgeCurve*>(theEntity.get());
+    return !anEdge->EdgeStart().IsNull() || !anEdge->EdgeEnd().IsNull()
+           || !anEdge->EdgeGeometry().IsNull();
+  }
+  if (theCase == 181 && occ::is_instance<StepShape_OrientedEdge>(theEntity))
+  {
+    return !static_cast<const StepShape_OrientedEdge*>(theEntity.get())->EdgeElement().IsNull();
+  }
+  if (theCase == 117 && occ::is_instance<StepShape_EdgeLoop>(theEntity))
+  {
+    const auto aList = static_cast<const StepShape_EdgeLoop*>(theEntity.get())->EdgeList();
+    if (aList.IsNull())
+    {
+      return false;
+    }
+    if (aList->Lower() == 1)
+    {
+      for (const auto& anEdge : aList->Array1())
+      {
+        if (!anEdge.IsNull())
+        {
+          return true;
+        }
+      }
+      return false;
+    }
+  }
+
+  Interface_EntityIterator anIter;
+  FillShared(theModel, theCase, theEntity, anIter);
+  return anIter.NbEntities() > 0;
+}
+
 void RWStepAP214_GeneralModule::FillSharedCase(const int                              CN,
                                                const occ::handle<Standard_Transient>& ent,
                                                Interface_EntityIterator&              iter) const

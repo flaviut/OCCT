@@ -73,6 +73,11 @@ public:
     const Interface_ShareTool&             shares) const override;
 
   DEFINE_STANDARD_RTTIEXT(RWStepAP214_GeneralModule, StepData_GeneralModule)
+
+private:
+  Standard_HIDDEN bool HasShared(const occ::handle<Interface_InterfaceModel>& theModel,
+                                 int                                         theCase,
+                                 const occ::handle<Standard_Transient>&      theEntity) const override;
 };
 
 #endif // _RWStepAP214_GeneralModule_HeaderFile

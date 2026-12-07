@@ -209,6 +209,14 @@ public:
     const Interface_ShareTool&             shares) const;
 
   DEFINE_STANDARD_RTTIEXT(Interface_GeneralModule, Standard_Transient)
+
+private:
+  friend class Interface_Graph;
+
+  //! Equivalent to testing whether FillShared produces a nonempty list.
+  Standard_EXPORT virtual bool HasShared(const occ::handle<Interface_InterfaceModel>& theModel,
+                                         int                                          theCase,
+                                         const occ::handle<Standard_Transient>& theEntity) const;
 };
 
 #endif // _Interface_GeneralModule_HeaderFile

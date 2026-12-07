@@ -34,6 +34,7 @@
 #include <NCollection_HSequence.hxx>
 
 class Interface_GeneralLib;
+class Interface_GeneralModule;
 class Interface_Protocol;
 class Interface_GTool;
 class Standard_Transient;
@@ -268,6 +269,14 @@ protected:
   occ::handle<NCollection_HArray1<NCollection_List<int>>> thesharings;
 
 private:
+  friend class Interface_ShareTool;
+
+  Standard_EXPORT bool HasShared(const occ::handle<Standard_Transient>& theEntity) const;
+  bool                 selectShared(const occ::handle<Standard_Transient>& theEntity,
+                                    occ::handle<Standard_Transient>&       theContent,
+                                    occ::handle<Interface_GeneralModule>&  theModule,
+                                    int&                                   theCase) const;
+
   //! Performs the Evaluation of the Graph, from an initial Library,
   //! either defined through a Protocol, or given dierctly
   //! Called by the non-empty Constructors

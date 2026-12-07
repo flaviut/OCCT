@@ -108,10 +108,7 @@ Interface_EntityIterator Interface_ShareTool::RootEntities() const
 
 bool Interface_ShareTool::IsShared(const occ::handle<Standard_Transient>& ent) const
 {
-  const Interface_Graph&                                              thegraph = theHGraph->Graph();
-  occ::handle<NCollection_HSequence<occ::handle<Standard_Transient>>> list =
-    thegraph.GetShareds(ent);
-  return (!list.IsNull() && list->Length() > 0);
+  return theHGraph->Graph().HasShared(ent);
 }
 
 Interface_EntityIterator Interface_ShareTool::Shareds(
