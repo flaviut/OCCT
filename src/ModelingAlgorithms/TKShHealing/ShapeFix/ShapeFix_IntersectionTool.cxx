@@ -38,6 +38,7 @@
 #include <IntRes2d_IntersectionSegment.hxx>
 #include <IntRes2d_Position.hxx>
 #include <NCollection_Sequence.hxx>
+#include <NCollection_UBTreeFiller.hxx>
 #include <ShapeAnalysis_Edge.hxx>
 #include <ShapeAnalysis_Surface.hxx>
 #include <ShapeAnalysis_TransferParametersProj.hxx>
@@ -53,6 +54,9 @@
 #include <TopoDS_Vertex.hxx>
 #include <TopoDS_Wire.hxx>
 #include <TopoDS_Shape.hxx>
+
+#include <algorithm>
+#include <vector>
 
 // gka 06.09.04 BUG 6555 shape is modified always independently either intersection was fixed or not
 //=================================================================================================
@@ -1035,6 +1039,35 @@ bool ShapeFix_IntersectionTool::FindVertAndSplitEdge(
 
 //=================================================================================================
 
+namespace
+{
+using EdgeTree = NCollection_UBTree<int, Bnd_Box2d>;
+
+class OverlappingEdges : public EdgeTree::Selector
+{
+public:
+  OverlappingEdges(const Bnd_Box2d& theBox, int theFirst, std::vector<int>& theEdges)
+      : myBox(theBox), myFirst(theFirst), myEdges(theEdges) {}
+
+  bool Reject(const Bnd_Box2d& theBox) const override { return myBox.IsOut(theBox); }
+
+  bool Accept(const int& theEdge) override
+  {
+    if (theEdge < myFirst)
+    {
+      return false;
+    }
+    myEdges.push_back(theEdge);
+    return true;
+  }
+
+private:
+  const Bnd_Box2d& myBox;
+  int myFirst;
+  std::vector<int>& myEdges;
+};
+}
+
 bool ShapeFix_IntersectionTool::FixSelfIntersectWire(occ::handle<ShapeExtend_WireData>& sewd,
                                                      const TopoDS_Face&                 face,
                                                      int&                               NbSplit,
@@ -1071,12 +1104,53 @@ bool ShapeFix_IntersectionTool::FixSelfIntersectWire(occ::handle<ShapeExtend_Wir
   NbCut           = 0;
   int  nbReplaced = 0;
   bool isDone     = false;
+  EdgeTree aTree;
+  std::vector<int> aCandidates;
+  bool toBuildTree = sewd->NbEdges() >= 32;
   for (int num1 = 1; num1 < sewd->NbEdges() && NbSplit < 30; num1++)
   {
-    // for each edge from first wire
+    auto aCandidate = aCandidates.cend();
+    bool toSelect = true;
     for (int num2 = num1 + 2; num2 <= sewd->NbEdges() && NbSplit < 30; num2++)
     {
-      // for each edge from second wire
+      if (toBuildTree)
+      {
+        aTree.Clear();
+        NCollection_UBTreeFiller<int, Bnd_Box2d> aFiller(aTree);
+        for (int i = 1; i <= sewd->NbEdges(); ++i)
+        {
+          Bnd_Box2d aBox;
+          if (boxes.Find(sewd->Edge(i), aBox) && !aBox.IsVoid())
+          {
+            aFiller.Add(i, aBox);
+          }
+        }
+        aFiller.Fill();
+        toBuildTree = false;
+        toSelect = true;
+      }
+      if (!aTree.IsEmpty())
+      {
+        if (toSelect)
+        {
+          Bnd_Box2d aBox;
+          if (!boxes.Find(sewd->Edge(num1), aBox) || aBox.IsVoid())
+          {
+            break;
+          }
+          aCandidates.clear();
+          OverlappingEdges aSelector(aBox, num2, aCandidates);
+          aTree.Select(aSelector);
+          std::sort(aCandidates.begin(), aCandidates.end());
+          aCandidate = aCandidates.cbegin();
+          toSelect = false;
+        }
+        if (aCandidate == aCandidates.cend())
+        {
+          break;
+        }
+        num2 = *aCandidate++;
+      }
       if (num1 == 1 && num2 == sewd->NbEdges())
       {
         continue;
@@ -1120,6 +1194,8 @@ bool ShapeFix_IntersectionTool::FixSelfIntersectWire(occ::handle<ShapeExtend_Wir
         {
           continue;
         }
+        // Repairs may change the boxes and wire indices; preserve pair order after rebuilding.
+        toBuildTree = !aTree.IsEmpty() && (Inter.NbPoints() != 0 || Inter.NbSegments() != 0);
         // intersection is point
         if (Inter.NbPoints() > 0 && Inter.NbPoints() < 3)
         {
