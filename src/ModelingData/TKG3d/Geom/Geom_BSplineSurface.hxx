@@ -237,7 +237,11 @@ public:
     const occ::handle<GeomEval_RepSurfaceDesc::Base>& theDesc);
 
   //! Removes the evaluation representation.
-  void ClearEvalRepresentation() { myEvalRep.Nullify(); }
+  void ClearEvalRepresentation()
+  {
+    myEvalRep.Nullify();
+    ++myRevision;
+  }
 
   //! Exchanges the u and v parametric directions on
   //! this BSpline surface.
@@ -1296,6 +1300,9 @@ protected:
   void updateVKnots();
 
 private:
+  friend class GeomAdaptor_Surface;
+
+  size_t                                     myRevision      = 0;
   NCollection_Array2<gp_Pnt>                 myPoles;
   NCollection_Array2<double>                 myWeights;
   NCollection_Array1<double>                 myUKnots;

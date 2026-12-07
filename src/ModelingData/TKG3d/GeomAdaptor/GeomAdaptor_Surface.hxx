@@ -371,6 +371,8 @@ private:
   //! \param theV second parameter to identify the span for caching
   void RebuildCache(const double theU, const double theV) const;
 
+  void updateSplineCache(const BSplineData& theData) const;
+
 protected:
   occ::handle<Geom_Surface> mySurface;
   double                    myUFirst;
@@ -382,6 +384,7 @@ protected:
   GeomAbs_SurfaceType       mySurfaceType;
   SurfaceDataVariant        mySurfaceData; ///< Surface-specific evaluation data
   mutable NCollection_DataMap<std::uint64_t, occ::handle<BSplSLib_Cache>> mySplineSpans;
+  mutable size_t mySplineRevision = 0;
 };
 
 #endif // _GeomAdaptor_Surface_HeaderFile

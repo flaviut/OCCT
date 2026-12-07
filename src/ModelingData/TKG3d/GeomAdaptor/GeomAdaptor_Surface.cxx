@@ -982,6 +982,18 @@ double GeomAdaptor_Surface::VPeriod() const
 
 //=================================================================================================
 
+void GeomAdaptor_Surface::updateSplineCache(const BSplineData& theData) const
+{
+  if (mySplineRevision != theData.Surface->myRevision)
+  {
+    mySplineSpans.Clear();
+    theData.Cache.Nullify();
+    mySplineRevision = theData.Surface->myRevision;
+  }
+}
+
+//=================================================================================================
+
 void GeomAdaptor_Surface::RebuildCache(const double theU, const double theV) const
 {
   if (mySurfaceType == GeomAbs_BezierSurface)
@@ -1020,14 +1032,25 @@ void GeomAdaptor_Surface::RebuildCache(const double theU, const double theV) con
     aU.LocateParameter(aParamU, aUKnots);
     aV.LocateParameter(aParamV, aVKnots);
     const auto aKey = (std::uint64_t(aU.SpanIndex) << 32) | std::uint32_t(aV.SpanIndex);
-    auto& aSpan = mySplineSpans.TryBound(aKey, occ::handle<BSplSLib_Cache>());
-    if (aSpan.IsNull())
+    if (mySplineSpans.Find(aKey, aBSplData.Cache))
     {
-      aSpan = new BSplSLib_Cache(aU.Degree, aU.IsPeriodic, aUKnots,
-                                 aV.Degree, aV.IsPeriodic, aVKnots, aBSpl->Weights());
-      aSpan->BuildCache(theU, theV, aUKnots, aVKnots, aBSpl->Poles(), aBSpl->Weights());
+      return;
     }
-    aBSplData.Cache = aSpan;
+
+    aBSplData.Cache = new BSplSLib_Cache(aU.Degree,
+                                        aU.IsPeriodic,
+                                        aUKnots,
+                                        aV.Degree,
+                                        aV.IsPeriodic,
+                                        aVKnots,
+                                        aBSpl->Weights());
+    aBSplData.Cache->BuildCache(theU, theV, aUKnots, aVKnots, aBSpl->Poles(), aBSpl->Weights());
+    // Bound memory on surfaces with many spans.
+    if (mySplineSpans.Extent() >= 256)
+    {
+      mySplineSpans.Clear();
+    }
+    mySplineSpans.Bind(aKey, aBSplData.Cache);
   }
 }
 
@@ -1074,7 +1097,9 @@ gp_Pnt GeomAdaptor_Surface::EvalD0(const double theU, const double theV) const
       {
         return mySurface->EvalD0(U, V);
       }
-      auto& aCache = std::get<BSplineData>(mySurfaceData).Cache;
+      const auto& aBSplData = std::get<BSplineData>(mySurfaceData);
+      updateSplineCache(aBSplData);
+      auto& aCache = aBSplData.Cache;
       if (aCache.IsNull() || !aCache->IsCacheValid(U, V))
       {
         RebuildCache(U, V);
@@ -1206,6 +1231,7 @@ Geom_Surface::ResD1 GeomAdaptor_Surface::EvalD1(const double theU, const double 
       }
       else
       {
+        updateSplineCache(aBSplData);
         if (aBSplData.Cache.IsNull() || !aBSplData.Cache->IsCacheValid(U, V))
         {
           RebuildCache(U, V);
@@ -1392,6 +1418,7 @@ Geom_Surface::ResD2 GeomAdaptor_Surface::EvalD2(const double theU, const double 
       }
       else
       {
+        updateSplineCache(aBSplData);
         if (aBSplData.Cache.IsNull() || !aBSplData.Cache->IsCacheValid(U, V))
         {
           RebuildCache(U, V);
