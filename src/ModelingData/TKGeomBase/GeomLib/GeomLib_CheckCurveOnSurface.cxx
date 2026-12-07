@@ -1240,12 +1240,7 @@ bool GeomLib_CheckCurveOnSurface_TargetFunc::ElementaryMaximum(double& theBestVa
 {
   const GeomAbs_CurveType aType1 = myCurve1.GetType();
   const GeomAbs_CurveType aType2 = myCurve2.GetType();
-  // A line in the axial direction of a cylinder maps to an affine 3D curve.
-  const auto* aCoS = dynamic_cast<const Adaptor3d_CurveOnSurface*>(&myCurve2);
-  const bool isCylinderAxis = aCoS != nullptr && aCoS->GetSurface()->GetType() == GeomAbs_Cylinder
-                              && aCoS->GetCurve()->GetType() == GeomAbs_Line
-                              && aCoS->GetCurve()->Line().Direction().X() == 0.0;
-  if (aType1 == GeomAbs_Line && (aType2 == GeomAbs_Line || isCylinderAxis))
+  if (aType1 == GeomAbs_Line && aType2 == GeomAbs_Line)
   {
     double aFirstValue = RealLast(), aLastValue = RealLast();
     if (!Value(myDomain.Min, aFirstValue) || !Value(myDomain.Max, aLastValue))
