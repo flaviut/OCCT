@@ -550,7 +550,7 @@ occ::handle<Transfer_Binder> STEPControl_ActorRead::Transfer(
     if (aJobs.Items.size() >= 32 && !theProgress.UserBreak())
     {
       const auto& aPool = OSD_ThreadPool::DefaultPool();
-      const int aNbThreads = std::clamp(aPool->NbDefaultThreadsToLaunch(), 1, 6);
+      const int aNbThreads = std::clamp(aPool->NbDefaultThreadsToLaunch(), 1, 12);
       OSD_ThreadPool::Launcher aLauncher(*aPool, aNbThreads);
       if (!aLauncher.HasThreads())
       {
