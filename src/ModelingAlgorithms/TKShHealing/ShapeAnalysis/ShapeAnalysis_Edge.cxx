@@ -823,15 +823,13 @@ bool ShapeAnalysis_Edge::CheckSameParameter(const TopoDS_Edge& edge,
 
     BRepLib_ValidateEdge aValidateEdge(aGAC, ACS, SameParameter);
     aValidateEdge.SetExactMethod(theExact && SameParameter);
-    if (theExact && SameParameter)
+    // Shallow copies isolate adaptor caches, not custom geometry evaluators.
+    if (theExact && SameParameter && occ::is_instance<Geom_BSplineCurve>(aC3D)
+        && occ::is_instance<Geom2d_BSplineCurve>(aPC) && occ::is_instance<Geom_BSplineSurface>(aST))
     {
-      // Shallow copies isolate adaptor caches, not custom geometry evaluators.
-      const auto aSpline = occ::down_cast<Geom_BSplineCurve>(aC3D);
-      const auto aUVSpline = occ::down_cast<Geom2d_BSplineCurve>(aPC);
-      const auto aSplineSurface = occ::down_cast<Geom_BSplineSurface>(aST);
-      if (!aSpline.IsNull() && !aSpline->HasEvalRepresentation() && !aUVSpline.IsNull()
-          && !aUVSpline->HasEvalRepresentation() && !aSplineSurface.IsNull()
-          && !aSplineSurface->HasEvalRepresentation())
+      if (!static_cast<const Geom_BSplineCurve&>(*aC3D).HasEvalRepresentation()
+          && !static_cast<const Geom2d_BSplineCurve&>(*aPC).HasEvalRepresentation()
+          && !static_cast<const Geom_BSplineSurface&>(*aST).HasEvalRepresentation())
       {
         aValidateEdge.SetParallel(true);
       }
