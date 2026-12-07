@@ -24,10 +24,12 @@
 #include <Interface_GeneralLib.hxx>
 #include <Interface_ReaderLib.hxx>
 #include <Interface_FileReaderTool.hxx>
+#include <NCollection_DataMap.hxx>
 #include <Standard_Integer.hxx>
 class StepData_FileRecognizer;
 class StepData_StepReaderData;
 class StepData_Protocol;
+class StepData_ReadWriteModule;
 class Interface_Check;
 class Standard_Transient;
 class Interface_InterfaceModel;
@@ -92,9 +94,19 @@ public:
   Standard_EXPORT void EndRead(const occ::handle<Interface_InterfaceModel>& amodel) override;
 
 private:
+  struct ReaderCase
+  {
+    occ::handle<StepData_ReadWriteModule> Module;
+    int                                   Case = 0;
+  };
+
+  ReaderCase selectReader(const occ::handle<Standard_Transient>& theEntity);
+
   occ::handle<StepData_FileRecognizer> thereco;
-  Interface_GeneralLib                 theglib;
-  Interface_ReaderLib                  therlib;
+  Interface_GeneralLib                                  theglib;
+  Interface_ReaderLib                                   therlib;
+  NCollection_DataMap<const Standard_Type*, ReaderCase> myCases;
+  bool                                                  myCacheAP214;
 };
 
 #endif // _StepData_StepReaderTool_HeaderFile

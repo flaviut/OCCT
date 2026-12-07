@@ -1606,14 +1606,8 @@ StepAP214_Protocol::StepAP214_Protocol()
 
 int StepAP214_Protocol::TypeNumber(const occ::handle<Standard_Type>& atype) const
 {
-  if (types.IsBound(atype))
-  {
-    return types.Find(atype);
-  }
-  else
-  {
-    return 0;
-  }
+  const int* aTypeNumber = types.Seek(atype);
+  return aTypeNumber != nullptr ? *aTypeNumber : 0;
 }
 
 //=================================================================================================
