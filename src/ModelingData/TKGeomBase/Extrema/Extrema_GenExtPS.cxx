@@ -614,18 +614,21 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
   // The grid includes a one-cell border; work on contiguous interior rows.
   const size_t aPointStride = myPoints.NbColumns();
   auto*        aPoints      = myPoints.Data();
-  for (int NoU = 1; NoU <= myusample; ++NoU)
-  {
-    auto* aRow = aPoints + NoU * aPointStride;
-    for (int NoV = 1; NoV <= myvsample; ++NoV)
+  const auto   setDistances = [&](int theFirst, int theLast) {
+    for (int NoU = theFirst; NoU < theLast; ++NoU)
     {
-      auto& aParam = aRow[NoV];
-      aParam.SetSqrDistance(thePoint.SquareDistance(aParam.Value()));
+      auto* aRow = aPoints + NoU * aPointStride;
+      for (int NoV = 1; NoV <= myvsample; ++NoV)
+      {
+        auto& aParam = aRow[NoV];
+        aParam.SetSqrDistance(thePoint.SquareDistance(aParam.Value()));
+      }
     }
-  }
+  };
 
   if (myFlag != Extrema_ExtFlag_MIN && myFlag != Extrema_ExtFlag_MINMAX)
   {
+    setDistances(1, myusample + 1);
     return;
   }
 
@@ -658,6 +661,10 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
     try
     {
       aLauncher.Perform(0, aChunks, [&](int, int theChunk) {
+        setDistances(1 + int(size_t(myusample) * theChunk / aChunks),
+                     1 + int(size_t(myusample) * (theChunk + 1) / aChunks));
+      });
+      aLauncher.Perform(0, aChunks, [&](int, int theChunk) {
         const int  aFirst    = 1 + int(size_t(aRows) * theChunk / aChunks);
         const int  aLast     = 1 + int(size_t(aRows) * (theChunk + 1) / aChunks);
         const auto anAdaptor = myS->ShallowCopy();
@@ -681,6 +688,7 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
   };
   if (!buildParallel())
   {
+    setDistances(1, myusample + 1);
     BuildRows(thePoint,
               *myS,
               1,
