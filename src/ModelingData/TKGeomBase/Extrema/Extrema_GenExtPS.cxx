@@ -1052,11 +1052,15 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
       bool                isMin;
       int                 i;
 
+      const auto*  aFaces  = myFacePntParams.Data();
+      const size_t aStride = myFacePntParams.NbColumns();
       for (NoU = 1; NoU < myusample; NoU++)
       {
+        const auto* aRow     = aFaces + size_t(NoU) * aStride;
+        const auto* aPrevRow = aRow - aStride;
         for (NoV = 1; NoV < myvsample; NoV++)
         {
-          const Extrema_POnSurfParams& aParam = myFacePntParams.Value(NoU, NoV);
+          const auto& aParam = aRow[NoV];
 
           isMin      = false;
           anElemType = aParam.GetElementType();
@@ -1090,7 +1094,7 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
                   || (anElemType == Extrema_Node && (iU == 1 || iU == myusample)))
               {
                 // Check the down face.
-                const Extrema_POnSurfParams& aDownParam = myFacePntParams.Value(NoU, NoV - 1);
+                const auto& aDownParam = aRow[NoV - 1];
 
                 if (aDownParam.GetElementType() == anElemType)
                 {
@@ -1102,7 +1106,7 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
                        || (anElemType == Extrema_Node && (iV == 1 || iV == myvsample)))
               {
                 // Check the right face.
-                const Extrema_POnSurfParams& aRightParam = myFacePntParams.Value(NoU - 1, NoV);
+                const auto& aRightParam = aPrevRow[NoV];
 
                 if (aRightParam.GetElementType() == anElemType)
                 {
@@ -1116,10 +1120,9 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
                 // to check lower-left, lower and left faces.
                 isMin = true;
 
-                const Extrema_POnSurfParams* anOtherParam[3] = {
-                  &myFacePntParams.Value(NoU, NoV - 1),     // Down
-                  &myFacePntParams.Value(NoU - 1, NoV - 1), // Lower-left
-                  &myFacePntParams.Value(NoU - 1, NoV)};    // Left
+                const Extrema_POnSurfParams* anOtherParam[3] = {&aRow[NoV - 1],
+                                                                &aPrevRow[NoV - 1],
+                                                                &aPrevRow[NoV]};
 
                 for (i = 0; i < 3 && isMin; i++)
                 {
