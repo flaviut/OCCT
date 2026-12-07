@@ -286,15 +286,22 @@ void StepFile_ReadData::CreateNewArg()
     myErrorArg = true;
   }
 
-  if (myCurRec->myLast != nullptr)
+  if (myCurRec->myFirst == nullptr)
   {
-    myCurRec->myLast->myNext = aNewArg;
+    myCurRec->myFirst = aNewArg;
+    myCurRec->myLast  = aNewArg;
+  }
+  else if (myCurRec->myLast == nullptr)
+  {
+    myCurRec->myFirst->myNext = aNewArg;
+    myCurRec->myLast          = aNewArg;
   }
   else
   {
-    myCurRec->myFirst = aNewArg;
+    Argument* aNextArg = myCurRec->myLast;
+    aNextArg->myNext   = aNewArg;
+    myCurRec->myLast   = aNewArg;
   }
-  myCurRec->myLast = aNewArg;
   aNewArg->myNext = nullptr;
 }
 
