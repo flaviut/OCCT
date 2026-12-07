@@ -52,6 +52,13 @@ void RWStepGeom_RWDirection::ReadStep(const occ::handle<StepData_StepReaderData>
 
   // --- own field : directionRatios ---
 
+  double aCoords[3];
+  if (data->TryReadTriple(num, 2, aCoords))
+  {
+    ent->Init3D(aName, aCoords[0], aCoords[1], aCoords[2]);
+    return;
+  }
+
   double aCoordinatesItem;
   int    aNSub2, aNbCoord = 0;
   double aXYZ[3] = {0., 0., 0.};

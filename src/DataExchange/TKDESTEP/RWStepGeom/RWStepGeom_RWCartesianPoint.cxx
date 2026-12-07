@@ -57,7 +57,13 @@ void RWStepGeom_RWCartesianPoint::ReadStep(const occ::handle<StepData_StepReader
   // --- own field : coordinates ---
   //  OPTIMISED : X Y Z directly read and set
 
-  //	occ::handle<NCollection_HArray1<double>> aCoordinates;
+  double aCoords[3];
+  if (data->TryReadTriple(num, 2, aCoords))
+  {
+    ent->Init3D(aName, aCoords[0], aCoords[1], aCoords[2]);
+    return;
+  }
+
   double aCoordinatesItem;
   int    nsub2, nbcoord = 0;
   double XYZ[3] = {0., 0., 0.};

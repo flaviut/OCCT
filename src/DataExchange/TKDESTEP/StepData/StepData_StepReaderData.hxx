@@ -91,6 +91,9 @@ public:
   //! is not for the last parameter
   Standard_EXPORT int SubListNumber(const int num, const int nump, const bool aslast) const;
 
+  //! Read three numeric list items without issuing diagnostics on failure.
+  Standard_EXPORT bool TryReadTriple(int theRecord, int theParam, double (&theValues)[3]) const;
+
   //! Returns True if <num> corresponds to a Complex Type Entity
   //! (as can be defined by ANDOR Express clause)
   Standard_EXPORT bool IsComplex(const int num) const;

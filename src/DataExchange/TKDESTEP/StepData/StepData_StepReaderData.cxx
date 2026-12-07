@@ -703,6 +703,30 @@ bool StepData_StepReaderData::CheckNbParams(const int                     num,
 
 //=================================================================================================
 
+bool StepData_StepReaderData::TryReadTriple(int theRecord,
+                                            int theParam,
+                                            double (&theValues)[3]) const
+{
+  const int aList = SubListNumber(theRecord, theParam, false);
+  if (aList <= 0 || NbParams(aList) != 3)
+  {
+    return false;
+  }
+  for (int i = 0; i < 3; ++i)
+  {
+    const auto& aParam = Param(aList, i + 1);
+    const auto  aType  = aParam.ParamType();
+    if (aType != Interface_ParamReal && aType != Interface_ParamInteger)
+    {
+      return false;
+    }
+    theValues[i] = Fastof(aParam.CValue());
+  }
+  return true;
+}
+
+//=================================================================================================
+
 bool StepData_StepReaderData::ReadSubList(const int                     num,
                                           const int                     nump,
                                           const char* const             mess,
