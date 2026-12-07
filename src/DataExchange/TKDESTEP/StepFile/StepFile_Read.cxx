@@ -45,12 +45,17 @@
 #include <Message_Messenger.hxx>
 
 #include <OSD_FileSystem.hxx>
+#include <OSD_ThreadPool.hxx>
 #include <OSD_Timer.hxx>
 
 #include "step.tab.hxx"
 
+#include <algorithm>
 #include <cstdio>
 #include <mutex>
+#include <sstream>
+#include <string_view>
+#include <vector>
 
 #ifdef OCCT_DEBUG
   #define CHRONOMESURE
@@ -62,6 +67,173 @@ static std::mutex& GetGlobalReadMutex()
 {
   static std::mutex THE_GLOBAL_READ_MUTEX;
   return THE_GLOBAL_READ_MUTEX;
+}
+
+struct FileSlice
+{
+  size_t First;
+  size_t Last;
+};
+
+// Split only at top-level statement boundaries, never inside literals or comments.
+std::vector<FileSlice> splitData(std::string_view theFile, size_t theJobs)
+{
+  std::vector<FileSlice> aSlices;
+  const size_t aStride = theFile.size() / theJobs;
+  size_t aStart = 0, aDepth = 0;
+  bool isData = false;
+  for (size_t i = 0; i < theFile.size(); ++i)
+  {
+    const char aChar = theFile[i];
+    if (aChar == '\'' || aChar == '"')
+    {
+      do
+      {
+        i = theFile.find(aChar, i + 1);
+        if (i == std::string_view::npos)
+        {
+          return {};
+        }
+        if (aChar != '\'' || i + 1 == theFile.size() || theFile[i + 1] != aChar)
+        {
+          break;
+        }
+        ++i;
+      } while (true);
+      continue;
+    }
+    if (aChar == '/' && i + 1 < theFile.size() && theFile[i + 1] == '*')
+    {
+      i = theFile.find("*/", i + 2);
+      if (i == std::string_view::npos)
+      {
+        return {};
+      }
+      ++i;
+      continue;
+    }
+    if (aChar == '&')
+    {
+      return {}; // Scope records may span multiple statements.
+    }
+    if (aChar == '(')
+    {
+      ++aDepth;
+    }
+    else if (aChar == ')')
+    {
+      if (aDepth == 0)
+      {
+        return {};
+      }
+      --aDepth;
+    }
+    if (aChar != ';' || aDepth != 0)
+    {
+      continue;
+    }
+    if (!isData)
+    {
+      isData = i >= 4 && theFile.substr(i - 4, 4) == "DATA";
+      continue;
+    }
+    if (i >= 6 && theFile.substr(i - 6, 6) == "ENDSEC")
+    {
+      aSlices.push_back({aStart, theFile.size()});
+      return aSlices;
+    }
+    if (aSlices.size() + 1 < theJobs && i >= (aSlices.size() + 1) * aStride)
+    {
+      aSlices.push_back({aStart, i + 1});
+      aStart = i + 1;
+    }
+  }
+  return {};
+}
+
+int parseFile(std::istream& theStream, StepFile_ReadData& theRecords)
+{
+  step::scanner aScanner(&theRecords, &theStream);
+  aScanner.yyrestart(&theStream);
+  step::parser aParser(&aScanner);
+  return aParser.parse();
+}
+
+using RecordBatch = std::vector<std::unique_ptr<StepFile_ReadData>>;
+
+RecordBatch parseSlices(std::istream& theStream)
+{
+  constexpr std::streamoff aMinSize = 16 * 1024 * 1024;
+  constexpr std::streamoff aMaxSize = 512 * 1024 * 1024;
+  const auto& aPool = OSD_ThreadPool::DefaultPool();
+  if (aPool->NbDefaultThreadsToLaunch() < 2 || !aPool->HasThreads())
+  {
+    return {};
+  }
+  if (theStream.rdbuf()->pubseekpos(0, std::ios::in) != std::streampos(0))
+  {
+    return {};
+  }
+  const auto aSize = theStream.rdbuf()->pubseekoff(0, std::ios::end, std::ios::in);
+  if (theStream.rdbuf()->pubseekpos(0, std::ios::in) != std::streampos(0)
+      || aSize < aMinSize || aSize > aMaxSize)
+  {
+    return {};
+  }
+  OSD_ThreadPool::Launcher aLauncher(*aPool, std::min(12, aPool->NbDefaultThreadsToLaunch()));
+  if (!aLauncher.HasThreads())
+  {
+    return {};
+  }
+
+  std::string aFile(static_cast<size_t>(aSize), '\0');
+  theStream.read(aFile.data(), static_cast<std::streamsize>(aFile.size()));
+  const bool isRead = !theStream.fail();
+  theStream.clear();
+  theStream.seekg(0);
+  if (!isRead || !theStream)
+  {
+    return {};
+  }
+  const auto aSlices = splitData(aFile, aLauncher.NbThreads());
+  if (aSlices.size() < 2)
+  {
+    return {};
+  }
+
+  RecordBatch aResult(aSlices.size());
+  aLauncher.Perform(0, static_cast<int>(aSlices.size()), [&](int, int theIndex) {
+    const auto& aSlice = aSlices[theIndex];
+    std::string aFragment;
+    if (theIndex != 0)
+    {
+      aFragment = "ISO-10303-21;HEADER;ENDSEC;DATA;\n";
+    }
+    aFragment.append(aFile, aSlice.First, aSlice.Last - aSlice.First);
+    if (aSlice.Last != aFile.size())
+    {
+      aFragment += "\nENDSEC;END-ISO-10303-21;";
+    }
+    std::istringstream aStream(aFragment);
+    auto aRecords = std::make_unique<StepFile_ReadData>();
+    try
+    {
+      OCC_CATCH_SIGNALS
+      if (parseFile(aStream, *aRecords) == 0 && aRecords->GetLastError() == nullptr)
+      {
+        aResult[theIndex] = std::move(aRecords);
+      }
+    }
+    catch (const Standard_Failure&)
+    {
+      // The serial parser retains its original recovery and diagnostics.
+    }
+  });
+  if (std::any_of(aResult.begin(), aResult.end(), [](const auto& thePart) { return !thePart; }))
+  {
+    return {};
+  }
+  return aResult;
 }
 } // namespace
 
@@ -106,19 +278,23 @@ static int StepFile_Read(const char*                                 theName,
   Message_Messenger::StreamBuffer sout = Message::SendTrace();
   sout << "      ...    Step File Reading : '" << theName << "'";
 
-  StepFile_ReadData aFileDataModel;
+  RecordBatch aBatch;
   try
   {
     OCC_CATCH_SIGNALS
-    int           aLetat = 0;
-    step::scanner aScanner(&aFileDataModel, aStreamPtr);
-    aScanner.yyrestart(aStreamPtr);
-    step::parser aParser(&aScanner);
-    aLetat = aParser.parse();
-    if (aLetat != 0)
+    if (theIStream == nullptr)
     {
-      StepFile_Interrupt(aFileDataModel.GetLastError(), true);
-      return 1;
+      aBatch = parseSlices(*aStreamPtr);
+    }
+    if (aBatch.empty())
+    {
+      auto aRecords = std::make_unique<StepFile_ReadData>();
+      if (parseFile(*aStreamPtr, *aRecords) != 0)
+      {
+        StepFile_Interrupt(aRecords->GetLastError(), true);
+        return 1;
+      }
+      aBatch.push_back(std::move(aRecords));
     }
   }
   catch (Standard_Failure const& anException)
@@ -136,42 +312,53 @@ static int StepFile_Read(const char*                                 theName,
 
   std::lock_guard<std::mutex> aLock(GetGlobalReadMutex());
 
-  int nbhead, nbrec, nbpar;
-  aFileDataModel.GetFileNbR(&nbhead, &nbrec, &nbpar); // renvoi par lex/yacc
+  int nbhead = 0, nbrec = 0, nbpar = 0;
+  std::vector<int> aPartSizes;
+  aPartSizes.reserve(aBatch.size());
+  for (const auto& aRecords : aBatch)
+  {
+    int aHead, aCount, anArgs;
+    aRecords->GetFileNbR(&aHead, &aCount, &anArgs);
+    nbhead += aHead;
+    nbrec += aCount;
+    nbpar += anArgs;
+    aPartSizes.push_back(aCount);
+  }
   occ::handle<StepData_StepReaderData> undirec =
     // clang-format off
     new StepData_StepReaderData(nbhead,nbrec,nbpar, theStepModel->SourceCodePage());  // creation tableau de records
   // clang-format on
-  for (int nr = 1; nr <= nbrec; nr++)
+  // Publish records in file order so reference resolution sees the original numbering.
+  int nr = 1;
+  for (size_t i = 0; i < aBatch.size(); ++i)
   {
-    int         nbarg;
-    const char* ident;
-    const char* typrec = nullptr;
-    aFileDataModel.GetRecordDescription(&ident, &typrec, &nbarg);
-    undirec->SetRecord(nr, ident, typrec, nbarg);
-
-    if (nbarg > 0)
+    auto& aRecords = *aBatch[i];
+    for (int j = 0; j < aPartSizes[i]; ++j, ++nr)
     {
+      int         nbarg;
+      const char* ident;
+      const char* typrec = nullptr;
+      aRecords.GetRecordDescription(&ident, &typrec, &nbarg);
+      undirec->SetRecord(nr, ident, typrec, nbarg);
+
       Interface_ParamType typa;
-      const char*         val;
-      while (aFileDataModel.GetArgDescription(&typa, &val) == 1)
+      const char* val;
+      while (aRecords.GetArgDescription(&typa, &val))
       {
         undirec->AddStepParam(nr, val, typa);
       }
+      undirec->InitParams(nr);
+      aRecords.NextRecord();
     }
-    undirec->InitParams(nr);
-    aFileDataModel.NextRecord();
+    aRecords.ErrorHandle(undirec->GlobalCheck());
+    aRecords.ClearRecorder(1);
   }
-
-  aFileDataModel.ErrorHandle(undirec->GlobalCheck());
   int anFailsCount = undirec->GlobalCheck()->NbFails();
   if (anFailsCount > 0)
   {
     Message::SendInfo() << "**** ERR StepFile : Incorrect Syntax : Fails Count : " << anFailsCount
                         << " ****";
   }
-
-  aFileDataModel.ClearRecorder(1);
 
   sout << "      ... Step File loaded  ...\n";
   sout << "   " << undirec->NbRecords() << " records (entities,sub-lists,scopes), " << nbpar
@@ -200,7 +387,7 @@ static int StepFile_Read(const char*                                 theName,
   {
     theStepModel->SetProtocol(theProtocol);
   }
-  aFileDataModel.ClearRecorder(2);
+  aBatch.clear();
   anFailsCount = undirec->GlobalCheck()->NbFails() - anFailsCount;
   if (anFailsCount > 0)
   {
