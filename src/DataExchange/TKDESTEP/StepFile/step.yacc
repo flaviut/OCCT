@@ -112,13 +112,6 @@ headent : enttype listarg ';'
 endhead : DATA
 	{  StepData->FinalOfHead();  }
 	;
-unarg	: IDENT		{  StepData->SetTypeArg(Interface_ParamIdent);     StepData->CreateNewArg();  }
-	| QUID		{  /* deja fait par lex*/ 	 StepData->CreateNewArg();  }
-	| listarg	/*  rec_newent lors du ')' */ {  StepData->CreateNewArg();  }
-	| listype listarg  /*  liste typee  */        {  StepData->CreateNewArg();  }
-	| error		{  StepData->CreateErrorArg();  }
-/*  Erreur sur Parametre : tacher de le noter sans jeter l'Entite  */
-	;
 listype	: TYPE
 	{  StepData->RecordTypeText();  }
 	;
@@ -133,9 +126,18 @@ finlist	: ')'
 listarg	: deblist finlist		/* liste vide (peut y en avoir) */
 	| deblist arglist finlist	/* liste normale, non vide */
 	;
-arglist	: unarg
-	| arglist ',' unarg
-	;
+/* Reduce each argument directly into the list. Recover without dropping the entity. */
+arglist : IDENT               { StepData->SetTypeArg(Interface_ParamIdent); StepData->CreateNewArg(); }
+        | QUID                { StepData->CreateNewArg(); }
+        | listarg             { StepData->CreateNewArg(); }
+        | listype listarg     { StepData->CreateNewArg(); }
+        | error               { StepData->CreateErrorArg(); }
+        | arglist ',' IDENT   { StepData->SetTypeArg(Interface_ParamIdent); StepData->CreateNewArg(); }
+        | arglist ',' QUID    { StepData->CreateNewArg(); }
+        | arglist ',' listarg { StepData->CreateNewArg(); }
+        | arglist ',' listype listarg { StepData->CreateNewArg(); }
+        | arglist ',' error   { StepData->CreateErrorArg(); }
+        ;
 model	: bloc
 	| model bloc
 	;
