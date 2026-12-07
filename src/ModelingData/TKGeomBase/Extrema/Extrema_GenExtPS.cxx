@@ -471,11 +471,11 @@ const Extrema_POnSurfParams& Extrema_GenExtPS::ComputeEdgeParameters(
   const Extrema_POnSurfParams& theParam0,
   const Extrema_POnSurfParams& theParam1,
   const gp_Pnt&                thePoint,
-  const gp_XYZ&                theChord,
-  const double                 theChordSq,
   const double                 theDiffTol)
 {
-  if (theChordSq <= theDiffTol)
+  const double aSqrDist01 = theParam0.Value().SquareDistance(theParam1.Value());
+
+  if (aSqrDist01 <= theDiffTol)
   {
     // The points are confused. Get the first point and change its type.
     return theParam0;
@@ -484,7 +484,7 @@ const Extrema_POnSurfParams& Extrema_GenExtPS::ComputeEdgeParameters(
   {
     const double aDiffDist = std::abs(theParam0.GetSqrDistance() - theParam1.GetSqrDistance());
 
-    if (aDiffDist >= theChordSq - theDiffTol)
+    if (aDiffDist >= aSqrDist01 - theDiffTol)
     {
       // The shortest distance is one of the nodes.
       if (theParam0.GetSqrDistance() > theParam1.GetSqrDistance())
@@ -502,7 +502,8 @@ const Extrema_POnSurfParams& Extrema_GenExtPS::ComputeEdgeParameters(
     {
       // The shortest distance is inside the edge.
       gp_XYZ aPoP(thePoint.XYZ().Subtracted(theParam0.Value().XYZ()));
-      double aRatio = aPoP.Dot(theChord) / theChordSq;
+      gp_XYZ aPoP1(theParam1.Value().XYZ().Subtracted(theParam0.Value().XYZ()));
+      double aRatio = aPoP.Dot(aPoP1) / aSqrDist01;
       double aU[2];
       double aV[2];
 
@@ -599,26 +600,6 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
     myFacePntParams.Resize(0, myusample, 0, myvsample, false);
     myUEdgePntParams.Resize(1, myusample - 1, 1, myvsample, false);
     myVEdgePntParams.Resize(1, myusample, 1, myvsample - 1, false);
-    myUChords.Resize(1, myusample - 1, 1, myvsample, false);
-    myVChords.Resize(1, myusample, 1, myvsample - 1, false);
-    const auto makeChord = [](const gp_Pnt& theFirst, const gp_Pnt& theLast) {
-      return GridChord{theLast.XYZ() - theFirst.XYZ(), theFirst.SquareDistance(theLast)};
-    };
-    for (int i = 1; i <= myusample; ++i)
-    {
-      for (int j = 1; j <= myvsample; ++j)
-      {
-        const auto& aPoint = aGridPoints.Value(i, j);
-        if (i < myusample)
-        {
-          myUChords.SetValue(i, j, makeChord(aPoint, aGridPoints.Value(i + 1, j)));
-        }
-        if (j < myvsample)
-        {
-          myVChords.SetValue(i, j, makeChord(aPoint, aGridPoints.Value(i, j + 1)));
-        }
-      }
-    }
 
     // Fill boundary with negative square distance.
     // It is used for computation of Maximum.
@@ -669,9 +650,8 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
         {
           // Compute parameters to UEdge.
           const Extrema_POnSurfParams& aParam1 = myPoints.Value(NoU + 1, NoV);
-          const GridChord& aChord = myUChords.Value(NoU, NoV);
-          const Extrema_POnSurfParams& anEdgeParam = ComputeEdgeParameters(
-            true, aParam0, aParam1, thePoint, aChord.Delta, aChord.SquareLength, aDiffTol);
+          const Extrema_POnSurfParams& anEdgeParam =
+            ComputeEdgeParameters(true, aParam0, aParam1, thePoint, aDiffTol);
 
           myUEdgePntParams.SetValue(NoU, NoV, anEdgeParam);
         }
@@ -680,9 +660,8 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
         {
           // Compute parameters to VEdge.
           const Extrema_POnSurfParams& aParam1 = myPoints.Value(NoU, NoV + 1);
-          const GridChord& aChord = myVChords.Value(NoU, NoV);
-          const Extrema_POnSurfParams& anEdgeParam = ComputeEdgeParameters(
-            false, aParam0, aParam1, thePoint, aChord.Delta, aChord.SquareLength, aDiffTol);
+          const Extrema_POnSurfParams& anEdgeParam =
+            ComputeEdgeParameters(false, aParam0, aParam1, thePoint, aDiffTol);
 
           myVEdgePntParams.SetValue(NoU, NoV, anEdgeParam);
         }
