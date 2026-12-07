@@ -48,11 +48,14 @@ template <typename StepShapeType>
 occ::handle<StepShapeType> GetSharing(const occ::handle<Standard_Transient>& theStepEntity,
                                       const Interface_ShareTool&             theShareTool)
 {
-  Interface_EntityIterator aSharedEntitiesIt = theShareTool.Sharings(theStepEntity);
-  aSharedEntitiesIt.SelectType(STANDARD_TYPE(StepShapeType), true);
-  return aSharedEntitiesIt.NbEntities() == 0
-           ? occ::handle<StepShapeType>{}
-           : occ::down_cast<StepShapeType>(aSharedEntitiesIt.Value());
+  for (auto anIter = theShareTool.Sharings(theStepEntity); anIter.More(); anIter.Next())
+  {
+    if (auto aResult = occ::down_cast<StepShapeType>(anIter.Value()))
+    {
+      return aResult;
+    }
+  }
+  return {};
 }
 
 // ================================================================
@@ -64,14 +67,14 @@ occ::handle<StepShapeType> GetSharing(const occ::handle<Standard_Transient>& the
 bool GetFaceBoundOrientation(const occ::handle<StepShape_OrientedEdge>& theOrientedEdge,
                              const Interface_ShareTool&                 theShareTool)
 {
-  if (!theShareTool.IsShared(theOrientedEdge))
+  if (theOrientedEdge->EdgeElement().IsNull())
   {
     return true;
   }
 
   const occ::handle<StepShape_EdgeLoop> anEdgeLoop =
     GetSharing<StepShape_EdgeLoop>(theOrientedEdge, theShareTool);
-  if (!theShareTool.IsShared(anEdgeLoop))
+  if (anEdgeLoop.IsNull() || anEdgeLoop->NbEdgeList() == 0)
   {
     return true;
   }
@@ -219,29 +222,43 @@ void RWStepShape_RWEdgeCurve::Check(const occ::handle<StepShape_EdgeCurve>& theE
       "Two instances of Vertex have equal (within uncertainty) coordinates");
   }
 
-  if (!theShareTool.IsShared(theEdgeCurve))
+  // These are precisely the non-null references listed by Share().
+  if (theEdgeCurve->EdgeStart().IsNull() && theEdgeCurve->EdgeEnd().IsNull()
+      && theEdgeCurve->EdgeGeometry().IsNull())
   {
     theMessageTool->AddFail("ERROR: EdgeCurve not referenced");
     return;
   }
 
   // 2- Two-Manifold Topology
-  Interface_EntityIterator aSharedEntitiesIt = theShareTool.Sharings(theEdgeCurve);
-  aSharedEntitiesIt.SelectType(STANDARD_TYPE(StepShape_OrientedEdge), true);
-  if (aSharedEntitiesIt.NbEntities() != 2)
+  occ::handle<StepShape_OrientedEdge> anOrientedEdge1, anOrientedEdge2;
+  for (auto anIter = theShareTool.Sharings(theEdgeCurve); anIter.More(); anIter.Next())
+  {
+    auto anEdge = occ::down_cast<StepShape_OrientedEdge>(anIter.Value());
+    if (anEdge.IsNull())
+    {
+      continue;
+    }
+    if (anOrientedEdge1.IsNull())
+    {
+      anOrientedEdge1 = std::move(anEdge);
+    }
+    else if (anOrientedEdge2.IsNull())
+    {
+      anOrientedEdge2 = std::move(anEdge);
+    }
+    else
+    {
+      return;
+    }
+  }
+  if (anOrientedEdge2.IsNull())
   {
     return;
   }
-
-  const occ::handle<StepShape_OrientedEdge> anOrientedEdge1 =
-    occ::down_cast<StepShape_OrientedEdge>(aSharedEntitiesIt.Value());
   const bool aFaceBoundOrientation1 = GetFaceBoundOrientation(anOrientedEdge1, theShareTool);
   const bool anIsCumulated1         = aFaceBoundOrientation1 != anOrientedEdge1->Orientation();
 
-  aSharedEntitiesIt.Next();
-
-  const occ::handle<StepShape_OrientedEdge> anOrientedEdge2 =
-    occ::down_cast<StepShape_OrientedEdge>(aSharedEntitiesIt.Value());
   const bool aFaceBoundOrientation2 = GetFaceBoundOrientation(anOrientedEdge2, theShareTool);
   const bool anIsCumulated2         = aFaceBoundOrientation2 != anOrientedEdge2->Orientation();
 
