@@ -32,7 +32,9 @@
 #include <gp_XYZ.hxx>
 #include <Standard_NullObject.hxx>
 #include <NCollection_Array1.hxx>
+#include <NCollection_DataMap.hxx>
 
+#include <cstdint>
 #include <variant>
 
 class GeomAdaptor_Curve;
@@ -379,6 +381,7 @@ protected:
   double                    myTolV;
   GeomAbs_SurfaceType       mySurfaceType;
   SurfaceDataVariant        mySurfaceData; ///< Surface-specific evaluation data
+  mutable NCollection_DataMap<std::uint64_t, occ::handle<BSplSLib_Cache>> mySplineSpans;
 };
 
 #endif // _GeomAdaptor_Surface_HeaderFile

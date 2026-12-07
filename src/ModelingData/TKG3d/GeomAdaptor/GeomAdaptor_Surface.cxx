@@ -426,6 +426,7 @@ void GeomAdaptor_Surface::load(const occ::handle<Geom_Surface>& S,
   {
     mySurface     = S;
     mySurfaceData = std::monostate{};
+    mySplineSpans.Clear();
 
     const occ::handle<Standard_Type>& TheType = S->DynamicType();
     if (TheType == STANDARD_TYPE(Geom_RectangularTrimmedSurface))
@@ -1010,22 +1011,23 @@ void GeomAdaptor_Surface::RebuildCache(const double theU, const double theV) con
     // Create cache for B-spline
     auto&       aBSplData = std::get<BSplineData>(mySurfaceData);
     const auto& aBSpl     = aBSplData.Surface;
-    if (aBSplData.Cache.IsNull())
+    const auto& aUKnots = aBSpl->UKnotSequence();
+    const auto& aVKnots = aBSpl->VKnotSequence();
+    BSplCLib_CacheParams aU(aBSpl->UDegree(), aBSpl->IsUPeriodic(), aUKnots);
+    BSplCLib_CacheParams aV(aBSpl->VDegree(), aBSpl->IsVPeriodic(), aVKnots);
+    double aParamU = aU.PeriodicNormalization(theU);
+    double aParamV = aV.PeriodicNormalization(theV);
+    aU.LocateParameter(aParamU, aUKnots);
+    aV.LocateParameter(aParamV, aVKnots);
+    const auto aKey = (std::uint64_t(aU.SpanIndex) << 32) | std::uint32_t(aV.SpanIndex);
+    auto& aSpan = mySplineSpans.TryBound(aKey, occ::handle<BSplSLib_Cache>());
+    if (aSpan.IsNull())
     {
-      aBSplData.Cache = new BSplSLib_Cache(aBSpl->UDegree(),
-                                           aBSpl->IsUPeriodic(),
-                                           aBSpl->UKnotSequence(),
-                                           aBSpl->VDegree(),
-                                           aBSpl->IsVPeriodic(),
-                                           aBSpl->VKnotSequence(),
-                                           aBSpl->Weights());
+      aSpan = new BSplSLib_Cache(aU.Degree, aU.IsPeriodic, aUKnots,
+                                 aV.Degree, aV.IsPeriodic, aVKnots, aBSpl->Weights());
+      aSpan->BuildCache(theU, theV, aUKnots, aVKnots, aBSpl->Poles(), aBSpl->Weights());
     }
-    aBSplData.Cache->BuildCache(theU,
-                                theV,
-                                aBSpl->UKnotSequence(),
-                                aBSpl->VKnotSequence(),
-                                aBSpl->Poles(),
-                                aBSpl->Weights());
+    aBSplData.Cache = aSpan;
   }
 }
 
