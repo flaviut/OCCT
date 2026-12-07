@@ -170,19 +170,10 @@ void Interface_FileReaderTool::SetEntities()
   thenbreps = 0;
   thenbrep0 = 0;
 
-  occ::handle<Interface_Check> aScratch;
   for (num = thereader->FindNextRecord(0); num > 0; num = thereader->FindNextRecord(num))
   {
-    if (aScratch.IsNull() || aScratch->GetRefCount() != 1)
-    {
-      aScratch = new Interface_Check;
-    }
-    else
-    {
-      aScratch->Clear();
-    }
     occ::handle<Standard_Transient> newent;
-    occ::handle<Interface_Check>    ach = aScratch;
+    occ::handle<Interface_Check>    ach = new Interface_Check;
     if (!Recognize(num, ach, newent))
     {
       newent = UnknownEntity();
@@ -535,17 +526,8 @@ void Interface_FileReaderTool::LoadModel(const occ::handle<Interface_InterfaceMo
 
 occ::handle<Standard_Transient> Interface_FileReaderTool::LoadedEntity(const int num)
 {
-  occ::handle<Standard_Transient> anent = thereader->BoundEntity(num);
-  if (myLoadCheck.IsNull() || myLoadCheck->GetRefCount() != 1)
-  {
-    myLoadCheck = new Interface_Check;
-  }
-  else
-  {
-    myLoadCheck->Clear();
-  }
-  myLoadCheck->SetEntity(anent);
-  occ::handle<Interface_Check>        ach = myLoadCheck;
+  occ::handle<Standard_Transient>     anent = thereader->BoundEntity(num);
+  occ::handle<Interface_Check>        ach   = new Interface_Check(anent);
   occ::handle<Interface_ReportEntity> rep; // entite Report, s il y a lieu
   int                                 irep = 0;
   // int nbe  = 0; svv #2
@@ -638,5 +620,4 @@ void Interface_FileReaderTool::Clear()
   thereader.Nullify();
   themodel.Nullify();
   thereports.Nullify();
-  myLoadCheck.Nullify();
 }

@@ -203,7 +203,6 @@ private:
   int                                                               thenbrep0;
   int                                                               thenbreps;
   occ::handle<NCollection_HArray1<occ::handle<Standard_Transient>>> thereports;
-  occ::handle<Interface_Check>                                      myLoadCheck;
 };
 
 #endif // _Interface_FileReaderTool_HeaderFile
