@@ -999,6 +999,13 @@ void Extrema_GenExtPS::BuildTree()
 
 void Extrema_GenExtPS::FindSolution(const gp_Pnt& /*P*/, const Extrema_POnSurfParams& theParams)
 {
+  solveSeed(theParams, myF);
+  myDone = true;
+}
+
+void Extrema_GenExtPS::solveSeed(const Extrema_POnSurfParams& theParams,
+                                 Extrema_FuncPSNorm&          theFunction) const
+{
   math_Vector Tol(1, 2);
   Tol(1) = mytolu;
   Tol(2) = mytolv;
@@ -1012,10 +1019,8 @@ void Extrema_GenExtPS::FindSolution(const gp_Pnt& /*P*/, const Extrema_POnSurfPa
   UVsup(1) = myusup;
   UVsup(2) = myvsup;
 
-  math_FunctionSetRoot S(myF, Tol);
-  S.Perform(myF, UV, UVinf, UVsup);
-
-  myDone = true;
+  math_FunctionSetRoot S(theFunction, Tol);
+  S.Perform(theFunction, UV, UVinf, UVsup);
 }
 
 void Extrema_GenExtPS::SetFlag(const Extrema_ExtFlag F)
@@ -1041,6 +1046,16 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
   {
     BuildGrid(P);
     int NoU, NoV;
+    std::vector<const Extrema_POnSurfParams*> aSeeds;
+    const auto*                               anAdaptor = occ::is_instance<GeomAdaptor_Surface>(myS)
+                                                            ? static_cast<const GeomAdaptor_Surface*>(myS)
+                                                            : nullptr;
+    const auto*                               aSpline =
+      anAdaptor != nullptr && occ::is_instance<Geom_BSplineSurface>(anAdaptor->Surface())
+                                      ? static_cast<const Geom_BSplineSurface*>(anAdaptor->Surface().get())
+                                      : nullptr;
+    const bool toCollect = aSpline != nullptr && !aSpline->HasEvalRepresentation()
+                           && size_t(myusample - 1) * (myvsample - 1) >= 8192;
 
     if (myFlag == Extrema_ExtFlag_MIN || myFlag == Extrema_ExtFlag_MINMAX)
     {
@@ -1142,8 +1157,76 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
 
           if (isMin)
           {
-            FindSolution(P, aParam);
+            if (toCollect)
+            {
+              aSeeds.push_back(&aParam);
+            }
+            else
+            {
+              FindSolution(P, aParam);
+            }
           }
+        }
+      }
+    }
+
+    if (!aSeeds.empty())
+    {
+      const auto solveParallel = [&] {
+        auto&     aPool = *OSD_ThreadPool::DefaultPool();
+        const int aWorkers =
+          std::min({6, int(aSeeds.size() / 12), aPool.NbDefaultThreadsToLaunch()});
+        if (aWorkers < 2)
+        {
+          return false;
+        }
+        OSD_ThreadPool::Launcher aLauncher(aPool, aWorkers);
+        if (!aLauncher.HasThreads())
+        {
+          return false;
+        }
+        const int                                 aChunks = aLauncher.NbThreads();
+        std::vector<std::vector<Extrema_POnSurf>> aResults(aChunks);
+        try
+        {
+          aLauncher.Perform(0, aChunks, [&](int, int theChunk) {
+            const auto         aSurface = myS->ShallowCopy();
+            Extrema_FuncPSNorm aFunction(P, *aSurface);
+            auto&              aPoints = aResults[theChunk];
+            const size_t       aFirst  = aSeeds.size() * theChunk / aChunks;
+            const size_t       aLast   = aSeeds.size() * (theChunk + 1) / aChunks;
+            aPoints.reserve(aLast - aFirst);
+            for (size_t i = aFirst; i < aLast; ++i)
+            {
+              aFunction.SetPoint(P);
+              solveSeed(*aSeeds[i], aFunction);
+              if (aFunction.NbExt() > 0)
+              {
+                aPoints.push_back(aFunction.Point(1));
+              }
+            }
+          });
+        }
+        catch (const Standard_ProgramError&)
+        {
+          return false;
+        }
+        // Deduplicate on the caller, in the original seed order across all chunks.
+        for (const auto& aChunk : aResults)
+        {
+          for (const auto& aPoint : aChunk)
+          {
+            myF.addPoint(aPoint);
+          }
+        }
+        myDone = true;
+        return true;
+      };
+      if (!solveParallel())
+      {
+        for (const auto* aSeed : aSeeds)
+        {
+          FindSolution(P, *aSeed);
         }
       }
     }

@@ -151,26 +151,28 @@ int Extrema_FuncPSNorm::GetStateNumber()
   {
     throw Standard_TypeMismatch();
   }
-  // comparison of solution with previous solutions
+  addPoint(Extrema_POnSurf(myU, myV, myPs));
+  return 0;
+}
+
+void Extrema_FuncPSNorm::addPoint(const Extrema_POnSurf& thePoint)
+{
+  double anU, aV;
+  thePoint.Parameter(anU, aV);
   int              i = 1, nbSol = mySqDist.Length();
   constexpr double tol2d = Precision::PConfusion() * Precision::PConfusion();
 
   for (; i <= nbSol; i++)
   {
-    double aU, aV;
-    myPoint(i).Parameter(aU, aV);
-    if (((myU - aU) * (myU - aU) + (myV - aV) * (myV - aV)) <= tol2d)
+    double anOldU, anOldV;
+    myPoint(i).Parameter(anOldU, anOldV);
+    if (((anU - anOldU) * (anU - anOldU) + (aV - anOldV) * (aV - anOldV)) <= tol2d)
     {
-      break;
+      return;
     }
   }
-  if (i <= nbSol)
-  {
-    return 0;
-  }
-  mySqDist.Append(myPs.SquareDistance(myP));
-  myPoint.Append(Extrema_POnSurf(myU, myV, myPs));
-  return 0;
+  mySqDist.Append(thePoint.Value().SquareDistance(myP));
+  myPoint.Append(thePoint);
 }
 
 //=============================================================================

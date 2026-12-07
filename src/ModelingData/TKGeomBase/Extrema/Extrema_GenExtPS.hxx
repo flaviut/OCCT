@@ -132,6 +132,8 @@ private:
 
   Standard_EXPORT void FindSolution(const gp_Pnt& P, const Extrema_POnSurfParams& theParams);
 
+  void solveSeed(const Extrema_POnSurfParams& theParams, Extrema_FuncPSNorm& theFunction) const;
+
   //! Selection of points to build grid, depending on the type of surface
   Standard_EXPORT void GetGridPoints(const Adaptor3d_Surface& theSurf);
 

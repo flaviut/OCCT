@@ -92,6 +92,9 @@ public:
   Standard_EXPORT const Extrema_POnSurf& Point(const int N) const;
 
 private:
+  friend class Extrema_GenExtPS;
+  void addPoint(const Extrema_POnSurf& thePoint);
+
   gp_Pnt                                myP;
   const Adaptor3d_Surface*              myS;
   double                                myU;
