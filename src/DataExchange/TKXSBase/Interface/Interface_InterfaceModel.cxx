@@ -343,20 +343,10 @@ occ::handle<Interface_ReportEntity> Interface_InterfaceModel::ReportEntity(
   const int  num,
   const bool semantic) const
 {
-  occ::handle<Interface_ReportEntity> rep;
-  if (!IsReportEntity(num, semantic))
-  {
-    return rep;
-  }
-  if (semantic)
-  {
-    rep = occ::down_cast<Interface_ReportEntity>(therepch.Find(num));
-  }
-  else
-  {
-    rep = occ::down_cast<Interface_ReportEntity>(thereports.Find(num));
-  }
-  return rep;
+  const auto& aReports = semantic ? therepch : thereports;
+  const auto* aReport  = aReports.Seek(num);
+  return aReport == nullptr ? occ::handle<Interface_ReportEntity>()
+                            : occ::down_cast<Interface_ReportEntity>(*aReport);
 }
 
 //=================================================================================================
