@@ -191,22 +191,22 @@ void Interface_Graph::Evaluate()
     new NCollection_IncAllocator(NCollection_IncAllocator::THE_MINIMUM_BLOCK_SIZE);
   occ::handle<NCollection_HSequence<occ::handle<Standard_Transient>>> aListOfEntities =
     new NCollection_HSequence<occ::handle<Standard_Transient>>();
+  Interface_EntityIterator anIter(aListOfEntities);
   for (int i = 1; i <= anEntityNumber; i++)
   {
     aListOfEntities->Clear(anAlloc2);
     anAlloc2->Reset();
     const occ::handle<Standard_Transient>& anEntity = themodel->Value(i);
-    Interface_EntityIterator               anIter(aListOfEntities);
-    const int                              aNumber = EntityNumber(anEntity);
-    if (aNumber == 0)
+    if (anEntity.IsNull())
     {
       continue;
     }
 
     occ::handle<Standard_Transient> aCurEnt = anEntity;
-    if (themodel->IsRedefinedContent(aNumber))
+    const auto                      aReport = themodel->ReportEntity(i);
+    if (!aReport.IsNull() && aReport->HasNewContent())
     {
-      aCurEnt = themodel->ReportEntity(aNumber)->Content();
+      aCurEnt = aReport->Content();
     }
 
     occ::handle<Interface_GeneralModule> aModule;
@@ -216,9 +216,9 @@ void Interface_Graph::Evaluate()
       aModule->FillShared(themodel, aCN, aCurEnt, anIter);
     }
 
-    for (anIter.Start(); anIter.More(); anIter.Next())
+    // Walk sequence nodes directly; indexed iteration repeats the lookup for each share.
+    for (const auto& anEntShare : anIter.Content()->Sequence())
     {
-      const occ::handle<Standard_Transient>& anEntShare = anIter.Value();
       if (anEntShare == anEntity)
       {
         continue;
