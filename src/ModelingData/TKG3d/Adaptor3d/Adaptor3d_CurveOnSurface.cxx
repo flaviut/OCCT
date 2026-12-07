@@ -1054,6 +1054,48 @@ static void AddIntervals(const occ::handle<NCollection_HSequence<double>>& thePa
 
 //=================================================================================================
 
+namespace
+{
+struct ParamBounds
+{
+  double Min = -RealLast();
+  double Max = RealLast();
+
+  bool Contains(const double theKnot) const
+  {
+    // Keep knots near the hull boundary for the numerical root solver.
+    return theKnot >= Min - Precision::PConfusion() && theKnot <= Max + Precision::PConfusion();
+  }
+};
+
+template <class Curve>
+void boundPCurve(const Curve& theCurve,
+                 const double theFirst,
+                 const double theLast,
+                 ParamBounds& theU,
+                 ParamBounds& theV)
+{
+  // Positive weights keep the curve inside its pole hull, but not on extrapolated spans.
+  if (theCurve.HasEvalRepresentation()
+      || (!theCurve.IsPeriodic()
+          && (theFirst < theCurve.FirstParameter() || theLast > theCurve.LastParameter())))
+  {
+    return;
+  }
+
+  const auto& aPoles = theCurve.Poles();
+  theU = {aPoles.First().X(), aPoles.First().X()};
+  theV = {aPoles.First().Y(), aPoles.First().Y()};
+  for (const gp_Pnt2d& aPole : aPoles)
+  {
+    theU.Min = std::min(theU.Min, aPole.X());
+    theU.Max = std::max(theU.Max, aPole.X());
+    theV.Min = std::min(theV.Min, aPole.Y());
+    theV.Max = std::max(theV.Max, aPole.Y());
+  }
+}
+} // namespace
+
 int Adaptor3d_CurveOnSurface::NbIntervals(const GeomAbs_Shape S) const
 {
   if (S == myIntCont && !myIntervals.IsNull())
@@ -1092,12 +1134,29 @@ int Adaptor3d_CurveOnSurface::NbIntervals(const GeomAbs_Shape S) const
   // Every surface knot bounds a polynomial patch in a CN partition.
   const double aMergeTolerance = S == GeomAbs_CN ? 0.0 : Tol;
 
+  ParamBounds aUBounds, aVBounds;
+  if (nu > 1 || nv > 1)
+  {
+    if (myCurve->GetType() == GeomAbs_BSplineCurve)
+    {
+      boundPCurve(*myCurve->BSpline(), Tdeb, Tfin, aUBounds, aVBounds);
+    }
+    else if (myCurve->GetType() == GeomAbs_BezierCurve)
+    {
+      boundPCurve(*myCurve->Bezier(), Tdeb, Tfin, aUBounds, aVBounds);
+    }
+  }
+
   if (nu > 1)
   {
     mySurface->UIntervals(TabU, S);
     for (int iu = 2; iu <= nu; iu++)
     {
       U = TabU.Value(iu);
+      if (!aUBounds.Contains(U))
+      {
+        continue;
+      }
       Adaptor3d_InterFunc Func(myCurve, U, 1);
       math_FunctionRoots  Resol(Func, Tdeb, Tfin, NbSample, Tol, Tol, Tol, 0.);
       AddIntervals(aIntervals, Resol, aMergeTolerance);
@@ -1109,6 +1168,10 @@ int Adaptor3d_CurveOnSurface::NbIntervals(const GeomAbs_Shape S) const
     for (int iv = 2; iv <= nv; iv++)
     {
       V = TabV.Value(iv);
+      if (!aVBounds.Contains(V))
+      {
+        continue;
+      }
       Adaptor3d_InterFunc Func(myCurve, V, 2);
       math_FunctionRoots  Resol(Func, Tdeb, Tfin, NbSample, Tol, Tol, Tol, 0.);
       AddIntervals(aIntervals, Resol, aMergeTolerance);
