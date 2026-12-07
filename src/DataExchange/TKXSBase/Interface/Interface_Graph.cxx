@@ -191,16 +191,22 @@ void Interface_Graph::Evaluate()
     new NCollection_IncAllocator(NCollection_IncAllocator::THE_MINIMUM_BLOCK_SIZE);
   occ::handle<NCollection_HSequence<occ::handle<Standard_Transient>>> aListOfEntities =
     new NCollection_HSequence<occ::handle<Standard_Transient>>();
-  Interface_EntityIterator anIter(aListOfEntities);
   for (int i = 1; i <= anEntityNumber; i++)
   {
     aListOfEntities->Clear(anAlloc2);
     anAlloc2->Reset();
     const occ::handle<Standard_Transient>& anEntity = themodel->Value(i);
-    occ::handle<Standard_Transient> aCurEnt = anEntity;
-    if (themodel->IsRedefinedContent(i))
+    Interface_EntityIterator               anIter(aListOfEntities);
+    const int                              aNumber = EntityNumber(anEntity);
+    if (aNumber == 0)
     {
-      aCurEnt = themodel->ReportEntity(i)->Content();
+      continue;
+    }
+
+    occ::handle<Standard_Transient> aCurEnt = anEntity;
+    if (themodel->IsRedefinedContent(aNumber))
+    {
+      aCurEnt = themodel->ReportEntity(aNumber)->Content();
     }
 
     occ::handle<Interface_GeneralModule> aModule;
