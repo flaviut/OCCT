@@ -1857,8 +1857,8 @@ void GeomLib_CheckCurveOnSurface::perform(
     const NCollection_Array1<double> anIntervals     = anIntervalValues.ToArray1();
     const int                        aNbSubIntervals = anIntervals.Length() - 1;
     // Amortize the launch and per-worker adaptor copies over several spans.
-    constexpr int aSpansPerWorker = 8;
-    constexpr int aMaxWorkers = 6;
+    constexpr int aSpansPerWorker = 4;
+    constexpr int aMaxWorkers     = 6;
     const int aNbThreads =
       myIsParallel && aNbSubIntervals >= 3 * aSpansPerWorker
         ? std::min({aNbSubIntervals / aSpansPerWorker,
