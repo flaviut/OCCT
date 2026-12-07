@@ -54,6 +54,8 @@
 #include <Standard_Integer.hxx>
 #include <NCollection_Array2.hxx>
 
+#include <vector>
+
 // IMPLEMENT_HARRAY1(Extrema_HArray1OfSphere)
 class Bnd_SphereUBTreeSelector : public NCollection_UBTree<int, Bnd_Sphere>::Selector
 {
@@ -499,8 +501,10 @@ inline const Extrema_POnSurfParams& Extrema_GenExtPS::EdgeSeed(
   const Extrema_POnSurfParams& theStart,
   const Extrema_POnSurfParams& theEnd,
   const gp_Pnt&                thePoint,
-  double                       theTol)
+  double                       theTol,
+  unsigned char&               theStrict)
 {
+  theStrict              = 0;
   const double aLengthSq = theStart.Value().SquareDistance(theEnd.Value());
   if (aLengthSq <= theTol)
   {
@@ -509,8 +513,14 @@ inline const Extrema_POnSurfParams& Extrema_GenExtPS::EdgeSeed(
 
   const double aStartDist = theStart.GetSqrDistance();
   const double anEndDist  = theEnd.GetSqrDistance();
-  if (std::abs(aStartDist - anEndDist) >= aLengthSq - theTol)
+  const double aDiff      = aStartDist - anEndDist;
+  if (std::abs(aDiff) >= aLengthSq - theTol)
   {
+    // A finite, strict winner certifies the same comparison in an incident cell.
+    if (aDiff != 0.0 && std::isfinite(aDiff) && std::isfinite(aLengthSq))
+    {
+      theStrict = aDiff > 0.0 ? 2 : 1;
+    }
     return aStartDist > anEndDist ? theEnd : theStart;
   }
 
@@ -630,17 +640,26 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
     //   Or
     // { UEdge(i, j); VEdge(i + 1, j); UEdge(i, j + 1); VEdge(i, j) }
     // Each face row needs one U-edge row and two adjacent V-edge rows.
-    auto fillRow = [&](const Extrema_POnSurfParams* thePoints, Extrema_POnSurfParams* theEdges) {
+    std::vector<unsigned char> aStrict(3 * static_cast<size_t>(myvsample));
+    auto*                      aUStrict     = aStrict.data();
+    auto*                      aVPrevStrict = aUStrict + myvsample;
+    auto*                      aVNextStrict = aVPrevStrict + myvsample;
+    auto                       fillRow      = [&](const Extrema_POnSurfParams* thePoints,
+                       Extrema_POnSurfParams*       theEdges,
+                       unsigned char*               theStrict) {
       for (int NoV = 1; NoV < myvsample; ++NoV)
       {
-        theEdges[NoV - 1] =
-          EdgeSeed<Extrema_VIsoEdge>(thePoints[NoV], thePoints[NoV + 1], thePoint, aDiffTol);
+        theEdges[NoV - 1] = EdgeSeed<Extrema_VIsoEdge>(thePoints[NoV],
+                                                       thePoints[NoV + 1],
+                                                       thePoint,
+                                                       aDiffTol,
+                                                       theStrict[NoV - 1]);
       }
     };
     auto* aUEdges = myUEdgePntParams.Data();
     auto* aVPrev  = myVEdgePntParams.Data();
     auto* aVNext  = aVPrev + myVEdgePntParams.NbColumns();
-    fillRow(aPoints + aPointStride, aVPrev);
+    fillRow(aPoints + aPointStride, aVPrev, aVPrevStrict);
 
     double aSqrDist01;
     double aDiffDist;
@@ -650,10 +669,14 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
     {
       const auto* aRow     = aPoints + NoU * aPointStride;
       const auto* aNextRow = aRow + aPointStride;
-      fillRow(aNextRow, aVNext);
+      fillRow(aNextRow, aVNext, aVNextStrict);
       for (int NoV = 1; NoV <= myvsample; ++NoV)
       {
-        aUEdges[NoV - 1] = EdgeSeed<Extrema_UIsoEdge>(aRow[NoV], aNextRow[NoV], thePoint, aDiffTol);
+        aUEdges[NoV - 1] = EdgeSeed<Extrema_UIsoEdge>(aRow[NoV],
+                                                      aNextRow[NoV],
+                                                      thePoint,
+                                                      aDiffTol,
+                                                      aUStrict[NoV - 1]);
       }
       auto* aFaces = myFacePntParams.Data() + NoU * myFacePntParams.NbColumns();
       for (int NoV = 1; NoV < myvsample; NoV++)
@@ -662,6 +685,22 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
         const auto& aUE1 = aUEdges[NoV];
         const auto& aVE0 = aVPrev[NoV - 1];
         const auto& aVE1 = aVNext[NoV - 1];
+
+        const int aSideU = aUStrict[NoV - 1];
+        const int aSideV = aVPrevStrict[NoV - 1];
+        if (aSideU != 0 && aSideV != 0 && aSideU == aUStrict[NoV]
+            && aSideV == aVNextStrict[NoV - 1])
+        {
+          // Both pairs of edges choose a common corner. The cell's outside test
+          // repeats an edge comparison, and the corner strictly wins both minima.
+          const auto& aCorner = aUEdges[NoV - 2 + aSideV];
+          auto&       aSeed   = aFaces[NoV];
+          aCorner.Parameter(aSeed.U, aSeed.V);
+          aSeed.IndexU = NoU - 1 + aSideU;
+          aSeed.IndexV = NoV - 1 + aSideV;
+          aSeed.Type   = Extrema_Node;
+          continue;
+        }
 
         aSqrDist01 = aUE0.Value().SquareDistance(aUE1.Value());
         aDiffDist  = std::abs(aUE0.GetSqrDistance() - aUE1.GetSqrDistance());
@@ -722,8 +761,8 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
         }
       }
       std::swap(aVPrev, aVNext);
+      std::swap(aVPrevStrict, aVNextStrict);
     }
-
   }
 }
 
