@@ -219,12 +219,37 @@ int parseFile(std::istream& theStream, StepFile_ReadData& theRecords)
   return aParser.parse();
 }
 
-std::array<std::string_view, 3> slicePieces(std::string_view theFile, FileSlice theSlice)
+class SliceBuffer : public std::streambuf
 {
-  return {theSlice.First == 0 ? "" : "ISO-10303-21;HEADER;ENDSEC;DATA;\n",
-          theFile.substr(theSlice.First, theSlice.Last - theSlice.First),
-          theSlice.Last == theFile.size() ? "" : "\nENDSEC;END-ISO-10303-21;"};
-}
+public:
+  SliceBuffer(std::string_view theFile, FileSlice theSlice)
+      : myPieces{theSlice.First == 0 ? "" : "ISO-10303-21;HEADER;ENDSEC;DATA;\n",
+                 theFile.substr(theSlice.First, theSlice.Last - theSlice.First),
+                 theSlice.Last == theFile.size() ? "" : "\nENDSEC;END-ISO-10303-21;"}
+  {
+  }
+
+private:
+  int_type underflow() override
+  {
+    while (myNext < myPieces.size())
+    {
+      const auto aPiece = myPieces[myNext++];
+      if (aPiece.empty())
+      {
+        continue;
+      }
+      // setg requires mutable pointers even though the get area is read-only.
+      auto* aStart = const_cast<char*>(aPiece.data());
+      setg(aStart, aStart, aStart + aPiece.size());
+      return traits_type::to_int_type(*gptr());
+    }
+    return traits_type::eof();
+  }
+
+  std::array<std::string_view, 3> myPieces;
+  size_t                          myNext = 0;
+};
 
 using RecordBatch = std::vector<std::unique_ptr<StepFile_ReadData>>;
 
@@ -282,14 +307,14 @@ RecordBatch parseSlices(std::istream& theStream)
 
   RecordBatch aResult(aSlices.size());
   aLauncher.Perform(0, static_cast<int>(aSlices.size()), [&](int, int theIndex) {
-    auto       aRecords = std::make_unique<StepFile_ReadData>();
-    SliceProbe aProbe;
+    SliceBuffer  aBuffer(aFile, aSlices[theIndex]);
+    std::istream aStream(&aBuffer);
+    auto         aRecords = std::make_unique<StepFile_ReadData>();
+    SliceProbe   aProbe;
     try
     {
       OCC_CATCH_SIGNALS
-      step::scanner aScanner(aRecords.get(), slicePieces(aFile, aSlices[theIndex]));
-      step::parser  aParser(&aScanner);
-      if (aParser.parse() == 0 && aRecords->GetLastError() == nullptr)
+      if (parseFile(aStream, *aRecords) == 0 && aRecords->GetLastError() == nullptr)
       {
         aResult[theIndex] = std::move(aRecords);
       }

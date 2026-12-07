@@ -62,8 +62,6 @@
 // This file is generated, do not modify it directly; edit source file step.yacc instead.
 
 #include <StepFile_ReadData.hxx>
-#include <array>
-#include <string_view>
 
 namespace step
 {
@@ -820,21 +818,9 @@ class scanner : public stepFlexLexer
 public:
   explicit scanner(StepFile_ReadData* theDataModel, std::istream* in = 0, std::ostream* out = 0);
 
-  scanner(StepFile_ReadData* theDataModel, const std::array<std::string_view, 3>& thePieces);
   int lex(step::parser::semantic_type* yylval);
 
   StepFile_ReadData* myDataModel;
-
-private:
-  int lexFlex(step::parser::semantic_type* yylval);
-  int lexBuffer();
-  int emitText(const char* theStart, Interface_ParamType theType, int theToken);
-
-  std::array<std::string_view, 3> myPieces{};
-  size_t                          myPiece  = 0;
-  const char*                     myCursor = nullptr;
-  const char*                     myLimit  = nullptr;
-  std::string                     myToken;
 };
 
 }; // namespace step
