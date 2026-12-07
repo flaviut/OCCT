@@ -47,7 +47,6 @@
 #include <MathOpt_Brent.hxx>
 #include <MathUtils_FunctorScalar.hxx>
 #include <MathUtils_Domain.hxx>
-#include <MathUtils_Bracket.hxx>
 #include <math_TrigonometricFunctionRoots.hxx>
 #include <OSD_Parallel.hxx>
 #include <Precision.hxx>
@@ -1420,7 +1419,6 @@ GeomLib_CheckCurveOnSurface_TargetFunc::GeomLib_CheckCurveOnSurface_TargetFunc(
 //=================================================================================================
 
 bool MinComputing(GeomLib_CheckCurveOnSurface_TargetFunc& theFunction,
-                  const double                            theEpsilon,
                   const int                               theNbControlPoints,
                   std::optional<double>                   theSquareDistanceLimit,
                   double&                                 theBestValue,
@@ -1516,49 +1514,6 @@ bool MinComputing(GeomLib_CheckCurveOnSurface_TargetFunc& theFunction,
       return true;
     }
   }
-  // Bracket the minimum before local refinement.
-  const double aSeed = aDomain.Normalize(theBestParameter);
-  const double aNeighbor =
-    aSeed < 0.5 ? std::min(1.0, aSeed + theEpsilon) : std::max(0.0, aSeed - theEpsilon);
-  auto aFindBracket = MathUtils::MakeScalar([&](double theParameter, double& theValue) {
-    const double aParameter = aDomain.Lerp(theParameter);
-    if (!theFunction.Value(aParameter, theValue))
-    {
-      return false;
-    }
-    if (theValue < theBestValue)
-    {
-      theBestValue     = theValue;
-      theBestParameter = aParameter;
-    }
-    return true;
-  });
-  MathUtils::MinBracketOptions aBracketOptions;
-  aBracketOptions.UseLimits  = true;
-  aBracketOptions.LeftLimit  = 0.0;
-  aBracketOptions.RightLimit = 1.0;
-  const auto aMinimumBracket =
-    MathUtils::BracketMinimum(aFindBracket, aNeighbor, aSeed, aBracketOptions);
-  if (!aMinimumBracket.IsValid
-      || (theSquareDistanceLimit && -theBestValue > *theSquareDistanceLimit))
-  {
-    return !theFunction.HasFailed();
-  }
-  const MathUtils::Domain1D aBracket(aDomain.Lerp(aMinimumBracket.A),
-                                     aDomain.Lerp(aMinimumBracket.C));
-  auto aLocal = MathUtils::MakeScalar([&](double theParameter, double& theValue) {
-    return theFunction.Value(aBracket.Lerp(theParameter), theValue);
-  });
-
-  MathUtils::Config aConfig;
-  aConfig.XTolerance  = Precision::PConfusion() / std::max(1.0, aBracket.Length());
-  const auto aMinimum = MathOpt::Brent(aLocal, 0.0, 1.0, aConfig);
-  if (aMinimum.IsDone() && *aMinimum.Value < theBestValue)
-  {
-    theBestValue     = *aMinimum.Value;
-    theBestParameter = aBracket.Lerp(*aMinimum.Root);
-  }
-
   return !theFunction.HasFailed();
 }
 
@@ -1570,7 +1525,6 @@ public:
   GeomLib_CheckCurveOnSurface_Local(const Array1OfHCurve&             theCurveArray,
                                     const Array1OfHCurve&             theCurveOnSurfaceArray,
                                     const NCollection_Array1<double>& theIntervalsArr,
-                                    const double                      theEpsilonRange,
                                     const int                         theNbControlPoints,
                                     std::optional<double>             theSquareDistanceLimit);
 
@@ -1585,7 +1539,6 @@ private:
   const Array1OfHCurve& myCurveOnSurfaceArray;
 
   const NCollection_Array1<double>& mySubIntervals;
-  const double                      myEpsilonRange;
   const int                         myNbControlPoints;     // Samples used to locate local minima.
   const std::optional<double>       mySquareDistanceLimit; // Optional squared distance bound.
   // Each worker reuses coefficients while the geometry stays unchanged.
@@ -1600,13 +1553,11 @@ GeomLib_CheckCurveOnSurface_Local::GeomLib_CheckCurveOnSurface_Local(
   const Array1OfHCurve&             theCurveArray,
   const Array1OfHCurve&             theCurveOnSurfaceArray,
   const NCollection_Array1<double>& theIntervalsArr,
-  const double                      theEpsilonRange,
   const int                         theNbControlPoints,
   std::optional<double>             theSquareDistanceLimit)
     : myCurveArray(theCurveArray),
       myCurveOnSurfaceArray(theCurveOnSurfaceArray),
       mySubIntervals(theIntervalsArr),
-      myEpsilonRange(theEpsilonRange),
       myNbControlPoints(theNbControlPoints),
       mySquareDistanceLimit(theSquareDistanceLimit),
       myResiduals(theCurveArray.Lower(), theCurveArray.Upper()),
@@ -1634,12 +1585,7 @@ bool GeomLib_CheckCurveOnSurface_Local::operator()(int theThreadIndex, int theEl
                                                mySubIntervals.Value(theElemIndex + 1));
 
   double aMinDist = RealLast(), aPar = 0.0;
-  if (!MinComputing(aFunc,
-                    myEpsilonRange,
-                    myNbControlPoints,
-                    mySquareDistanceLimit,
-                    aMinDist,
-                    aPar))
+  if (!MinComputing(aFunc, myNbControlPoints, mySquareDistanceLimit, aMinDist, aPar))
   {
     myResults(theElemIndex) = std::nullopt;
     return false;
@@ -1885,8 +1831,6 @@ void GeomLib_CheckCurveOnSurface::perform(
     return;
   }
 
-  const double anEpsilonRange = 1.e-3;
-
   int aNbControlPoints = 0;
 
   try
@@ -1919,7 +1863,6 @@ void GeomLib_CheckCurveOnSurface::perform(
     GeomLib_CheckCurveOnSurface_Local aComp(aCurveArray,
                                             aCurveOnSurfaceArray,
                                             anIntervals,
-                                            anEpsilonRange,
                                             aNbControlPoints,
                                             aSquareDistanceLimit);
     if (aNbThreads > 1)
