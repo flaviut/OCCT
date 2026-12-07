@@ -601,14 +601,15 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
     myInit = true;
   }
 
-  // Compute distances to mesh.
-  // Step 1. Compute distances to nodes.
-  for (int NoU = 1; NoU <= myusample; NoU++)
+  // The grid includes a one-cell border; work on contiguous interior rows.
+  const size_t aPointStride = myPoints.NbColumns();
+  auto*        aPoints      = myPoints.Data();
+  for (int NoU = 1; NoU <= myusample; ++NoU)
   {
-    for (int NoV = 1; NoV <= myvsample; NoV++)
+    auto* aRow = aPoints + NoU * aPointStride;
+    for (int NoV = 1; NoV <= myvsample; ++NoV)
     {
-      Extrema_POnSurfParams& aParam = myPoints.ChangeValue(NoU, NoV);
-
+      auto& aParam = aRow[NoV];
       aParam.SetSqrDistance(thePoint.SquareDistance(aParam.Value()));
     }
   }
@@ -629,17 +630,17 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
     //   Or
     // { UEdge(i, j); VEdge(i + 1, j); UEdge(i, j + 1); VEdge(i, j) }
     // Each face row needs one U-edge row and two adjacent V-edge rows.
-    auto fillRow = [&](int theRow, int theSlot) {
+    auto fillRow = [&](const Extrema_POnSurfParams* thePoints, Extrema_POnSurfParams* theEdges) {
       for (int NoV = 1; NoV < myvsample; ++NoV)
       {
-        const auto& aParam0 = myPoints.Value(theRow, NoV);
-        const auto& aParam1 = myPoints.Value(theRow, NoV + 1);
-        myVEdgePntParams.SetValue(theSlot,
-                                  NoV,
-                                  EdgeSeed<Extrema_VIsoEdge>(aParam0, aParam1, thePoint, aDiffTol));
+        theEdges[NoV - 1] =
+          EdgeSeed<Extrema_VIsoEdge>(thePoints[NoV], thePoints[NoV + 1], thePoint, aDiffTol);
       }
     };
-    fillRow(1, 0);
+    auto* aUEdges = myUEdgePntParams.Data();
+    auto* aVPrev  = myVEdgePntParams.Data();
+    auto* aVNext  = aVPrev + myVEdgePntParams.NbColumns();
+    fillRow(aPoints + aPointStride, aVPrev);
 
     double aSqrDist01;
     double aDiffDist;
@@ -647,22 +648,20 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
 
     for (int NoU = 1; NoU < myusample; NoU++)
     {
-      const int aSlot = (NoU - 1) % 2;
-      fillRow(NoU + 1, 1 - aSlot);
+      const auto* aRow     = aPoints + NoU * aPointStride;
+      const auto* aNextRow = aRow + aPointStride;
+      fillRow(aNextRow, aVNext);
       for (int NoV = 1; NoV <= myvsample; ++NoV)
       {
-        const auto& aParam0 = myPoints.Value(NoU, NoV);
-        const auto& aParam1 = myPoints.Value(NoU + 1, NoV);
-        myUEdgePntParams.SetValue(1,
-                                  NoV,
-                                  EdgeSeed<Extrema_UIsoEdge>(aParam0, aParam1, thePoint, aDiffTol));
+        aUEdges[NoV - 1] = EdgeSeed<Extrema_UIsoEdge>(aRow[NoV], aNextRow[NoV], thePoint, aDiffTol);
       }
+      auto* aFaces = myFacePntParams.Data() + NoU * myFacePntParams.NbColumns();
       for (int NoV = 1; NoV < myvsample; NoV++)
       {
-        const Extrema_POnSurfParams& aUE0 = myUEdgePntParams.Value(1, NoV);
-        const Extrema_POnSurfParams& aUE1 = myUEdgePntParams.Value(1, NoV + 1);
-        const Extrema_POnSurfParams& aVE0 = myVEdgePntParams.Value(aSlot, NoV);
-        const Extrema_POnSurfParams& aVE1 = myVEdgePntParams.Value(1 - aSlot, NoV);
+        const auto& aUE0 = aUEdges[NoV - 1];
+        const auto& aUE1 = aUEdges[NoV];
+        const auto& aVE0 = aVPrev[NoV - 1];
+        const auto& aVE1 = aVNext[NoV - 1];
 
         aSqrDist01 = aUE0.Value().SquareDistance(aUE1.Value());
         aDiffDist  = std::abs(aUE0.GetSqrDistance() - aUE1.GetSqrDistance());
@@ -695,7 +694,7 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
           const Extrema_POnSurfParams& aEMin =
             aUEMin.GetSqrDistance() < aVEMin.GetSqrDistance() ? aUEMin : aVEMin;
 
-          myFacePntParams.SetValue(NoU, NoV, aEMin);
+          aFaces[NoV] = aEMin;
         }
         else
         {
@@ -719,9 +718,10 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
           aParam.SetElementType(Extrema_Face);
           aParam.SetSqrDistance(thePoint.SquareDistance(aParam.Value()));
           aParam.SetIndices(NoU, NoV);
-          myFacePntParams.SetValue(NoU, NoV, aParam);
+          aFaces[NoV] = aParam;
         }
       }
+      std::swap(aVPrev, aVNext);
     }
 
     // Fill boundary with RealLast square distance.
