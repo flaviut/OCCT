@@ -33,7 +33,6 @@
 %option yyclass="step::scanner"
 %option noyyalloc noyyfree noyyrealloc
 %option case-insensitive
-%option full
 
 %top{
 // This file is part of Open CASCADE Technology software library.
@@ -119,17 +118,8 @@ long string in files Henri.stp and 401.stp*/
 [\r]    	{;} /* abv 30.06.00: for reading DOS files */
 [\0]+		{;} /* fix from C21. for test load e3i file with line 15 with null symbols */
 
- /* Leave the assignment delimiter for Bison without variable trailing context. */
-#[0-9]+[ \t]*= {
-  int aLength = YYLeng() - 1;
-  while (YYText()[aLength - 1] == ' ' || YYText()[aLength - 1] == '\t')
-  {
-    --aLength;
-  }
-  yyless(aLength);
-  CreateNewText(YYText(), YYLeng());
-  return(token::ENTITY);
-}
+#[0-9]+/=		{ CreateNewText(YYText(),YYLeng()); return(token::ENTITY); }
+#[0-9]+/[ 	]*=	{ CreateNewText(YYText(),YYLeng()); return(token::ENTITY); }
 #[0-9]+		{ CreateNewText(YYText(),YYLeng()); return(token::IDENT); }
 [-+0-9][0-9]*	{ CreateNewText(YYText(),YYLeng()); SetTypeArg(Interface_ParamInteger); return(token::QUID); }
 [-+\.0-9][\.0-9]+	{ CreateNewText(YYText(),YYLeng()); SetTypeArg(Interface_ParamReal); return(token::QUID); }
