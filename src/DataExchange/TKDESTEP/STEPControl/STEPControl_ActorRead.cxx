@@ -39,6 +39,10 @@
 #include <Message_Messenger.hxx>
 #include <Message_ProgressScope.hxx>
 #include <OSD_Timer.hxx>
+#include <OSD_ThreadPool.hxx>
+#include <Message_Printer.hxx>
+#include <Message_PrinterOStream.hxx>
+#include <vector>
 #include <Precision.hxx>
 #include <Standard_ErrorHandler.hxx>
 #include <Standard_Failure.hxx>
@@ -219,6 +223,44 @@ namespace
 // The better way is to pass this information via binder or via TopoDS_Shape itself, however,
 // this is very specific info to do so...
 bool NM_DETECTED = false;
+
+struct SolidJob
+{
+  occ::handle<StepShape_ManifoldSolidBrep> Solid;
+  occ::handle<StepShape_ShapeRepresentation> Rep;
+  occ::handle<Transfer_TransientProcess> Process;
+  StepData_Factors Factors;
+  double Precision = 0;
+  double MaxTol = 0;
+};
+
+struct SolidJobs
+{
+  const STEPControl_ActorRead* Owner = nullptr;
+  NCollection_DataMap<occ::handle<Standard_Transient>, size_t> Index;
+  std::vector<SolidJob> Items;
+};
+
+thread_local SolidJobs* THE_SOLID_JOBS = nullptr;
+
+class SolidScope
+{
+public:
+  explicit SolidScope(SolidJobs& theJobs) : myPrevious(THE_SOLID_JOBS)
+  {
+    THE_SOLID_JOBS = &theJobs;
+  }
+  ~SolidScope() { THE_SOLID_JOBS = myPrevious; }
+private:
+  SolidJobs* myPrevious;
+};
+
+bool sameFactors(const StepData_Factors& theA, const StepData_Factors& theB)
+{
+  return theA.CascadeUnit() == theB.CascadeUnit() && theA.LengthFactor() == theB.LengthFactor()
+         && theA.PlaneAngleFactor() == theB.PlaneAngleFactor()
+         && theA.SolidAngleFactor() == theB.SolidAngleFactor();
+}
 } // namespace
 
 // ============================================================================
@@ -416,6 +458,71 @@ occ::handle<Transfer_Binder> STEPControl_ActorRead::Transfer(
   }
   // [END] Get version of preprocessor (to detect I-Deas case) (ssv; 23.11.2010)
   bool aTrsfUse = (aStepModel->InternalParameters.ReadRootTransformation == 1);
+  SolidJobs aJobs;
+  if (!aStepModel->InternalParameters.ReadNonmanifold && aStepModel->NbEntities() > 10000
+      && TP->TraceLevel() <= 1 && TP->NbMapped() <= 1)
+  {
+    for (int i = 1; i <= aStepModel->NbEntities(); ++i)
+    {
+      const auto aRep = occ::down_cast<StepShape_AdvancedBrepShapeRepresentation>(aStepModel->Value(i));
+      if (aRep.IsNull())
+      {
+        continue;
+      }
+      for (int j = 1; j <= aRep->NbItems(); ++j)
+      {
+        const auto& anItem = aRep->ItemsValue(j);
+        if (!occ::is_instance<StepShape_ManifoldSolidBrep>(anItem))
+        {
+          continue;
+        }
+        if (aJobs.Index.IsBound(anItem))
+        {
+          aJobs.Items[aJobs.Index.Find(anItem)].Rep.Nullify();
+          continue;
+        }
+        aJobs.Index.Bind(anItem, aJobs.Items.size());
+        aJobs.Items.push_back({occ::down_cast<StepShape_ManifoldSolidBrep>(anItem), aRep});
+      }
+    }
+    if (aJobs.Items.size() >= 32)
+    {
+      const auto aFlags = GetProcessingFlags().first;
+      OSD_ThreadPool::Launcher aLauncher(*OSD_ThreadPool::DefaultPool(), 6);
+      aLauncher.Perform(0, static_cast<int>(aJobs.Items.size()), [&](int, int theIndex) {
+        SolidJob& aJob = aJobs.Items[theIndex];
+        if (aJob.Rep.IsNull())
+        {
+          return;
+        }
+        try
+        {
+          OCC_CATCH_SIGNALS
+          STEPControl_ActorRead anActor(aStepModel);
+          anActor.SetShapeFixParameters(GetShapeFixParameters());
+          anActor.SetProcessingFlags(aFlags);
+          auto aProcess = occ::handle<Transfer_TransientProcess>(new Transfer_TransientProcess(512));
+          aProcess->SetModel(aStepModel);
+          aProcess->SetTraceLevel(0);
+          aProcess->SetMessenger(new Message_Messenger(occ::handle<Message_Printer>()));
+          aJob.Factors = aLocalFactors;
+          anActor.PrepareUnits(aJob.Rep, aProcess, aJob.Factors);
+          aJob.Precision = anActor.myPrecision;
+          aJob.MaxTol = anActor.myMaxTol;
+          if (!anActor.TransferEntity(aJob.Solid, aProcess, aJob.Factors, true, {}).IsNull())
+          {
+            aJob.Process = aProcess;
+          }
+        }
+        catch (const Standard_Failure&)
+        {
+          // Fall back to the normal transfer and its diagnostics.
+        }
+      });
+      aJobs.Owner = this;
+    }
+  }
+  SolidScope aScope(aJobs);
   return TransferShape(start, TP, aLocalFactors, true, aTrsfUse, theProgress);
 }
 
@@ -1829,6 +1936,24 @@ occ::handle<TransferBRep_ShapeBinder> STEPControl_ActorRead::TransferEntity(
     else
     {
       PrepareUnits(context, TP, aLocalFactors);
+    }
+  }
+  if (isManifold && !oldSRContext.IsNull() && THE_SOLID_JOBS != nullptr
+      && THE_SOLID_JOBS->Owner == this)
+  {
+    if (const size_t* anIndex = THE_SOLID_JOBS->Index.Seek(start))
+    {
+      SolidJob& aJob = THE_SOLID_JOBS->Items[*anIndex];
+      if (!aJob.Process.IsNull() && aJob.Rep == oldSRContext && aJob.Precision == myPrecision
+          && aJob.MaxTol == myMaxTol && sameFactors(aJob.Factors, aLocalFactors))
+      {
+        for (int i = 1; i <= aJob.Process->NbMapped(); ++i)
+        {
+          TP->Bind(aJob.Process->Mapped(i), aJob.Process->MapItem(i));
+        }
+        aJob.Process.Nullify();
+        return occ::down_cast<TransferBRep_ShapeBinder>(TP->Find(start));
+      }
     }
   }
   myShapeBuilder.SetPrecision(myPrecision);
