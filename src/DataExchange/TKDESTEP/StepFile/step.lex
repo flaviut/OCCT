@@ -53,7 +53,7 @@
 #ifdef  YY_DECL
 # undef YY_DECL
 #endif
-#define YY_DECL int step::scanner::lex (step::parser::semantic_type* /*yylval*/)
+#define YY_DECL int step::scanner::lexFlex (step::parser::semantic_type* /*yylval*/)
 
 // Disable checking for eof
 #ifdef  YY_INTERACTIVE

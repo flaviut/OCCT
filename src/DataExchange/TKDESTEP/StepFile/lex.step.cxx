@@ -1,4 +1,4 @@
-#line 39 "src/DataExchange/TKDESTEP/StepFile/step.lex"
+#line 39 "step.lex"
 // This file is part of Open CASCADE Technology software library.
 // This file is generated, do not modify it directly; edit source file step.lex instead.
 
@@ -2786,7 +2786,7 @@ static const yy_state_type yy_NUL_trans[122] = {
 #ifdef YY_DECL
   #undef YY_DECL
 #endif
-#define YY_DECL int step::scanner::lex(step::parser::semantic_type* /*yylval*/)
+#define YY_DECL int step::scanner::lexFlex(step::parser::semantic_type* /*yylval*/)
 
 // Disable checking for eof
 #ifdef YY_INTERACTIVE

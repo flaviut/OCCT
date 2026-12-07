@@ -3,6 +3,7 @@ set(OCCT_StepFile_FILES_LOCATION "${CMAKE_CURRENT_LIST_DIR}")
 
 set(OCCT_StepFile_FILES
   lex.step.cxx
+  lex.step.re2c.cxx
   step.tab.cxx
   step.tab.hxx
   StepFile_ReadData.cxx
