@@ -120,25 +120,28 @@ size_t literalEnd(std::string_view theFile, size_t theStart)
   return anEnd;
 }
 
+bool matchesKeyword(std::string_view theWord, std::string_view theKeyword)
+{
+  return std::equal(theWord.begin(),
+                    theWord.end(),
+                    theKeyword.begin(),
+                    theKeyword.end(),
+                    [](char theChar, char theUpper) {
+                      return theChar == theUpper || theChar == theUpper + ('a' - 'A');
+                    });
+}
+
 // Split only at top-level statement boundaries, never inside literals or comments.
 std::vector<FileSlice> splitData(std::string_view theFile, size_t theJobs)
 {
   std::vector<FileSlice> aSlices;
   const size_t           aStride = theFile.size() / theJobs;
   size_t                 aStart = 0, aDepth = 0;
-  bool                   isData = false;
+  size_t                 aStatement = std::string_view::npos;
+  bool                   isData     = false;
   for (size_t i = 0; i < theFile.size(); ++i)
   {
     const char aChar = theFile[i];
-    if (aChar == '\'' || aChar == '"')
-    {
-      i = literalEnd(theFile, i);
-      if (i == std::string_view::npos)
-      {
-        return {};
-      }
-      continue;
-    }
     if (aChar == '/' && i + 1 < theFile.size() && theFile[i + 1] == '*')
     {
       i = theFile.find("*/", i + 2);
@@ -147,6 +150,20 @@ std::vector<FileSlice> splitData(std::string_view theFile, size_t theJobs)
         return {};
       }
       ++i;
+      continue;
+    }
+    if (aStatement == std::string_view::npos && aChar != ' ' && aChar != '\n' && aChar != '\r'
+        && aChar != '\t')
+    {
+      aStatement = i;
+    }
+    if (aChar == '\'' || aChar == '"')
+    {
+      i = literalEnd(theFile, i);
+      if (i == std::string_view::npos)
+      {
+        return {};
+      }
       continue;
     }
     if (aChar == '&')
@@ -169,15 +186,21 @@ std::vector<FileSlice> splitData(std::string_view theFile, size_t theJobs)
     {
       continue;
     }
+    const auto aWord = theFile.substr(aStatement, i - aStatement);
+    aStatement       = std::string_view::npos;
     if (!isData)
     {
-      isData = i >= 4 && theFile.substr(i - 4, 4) == "DATA";
+      isData = matchesKeyword(aWord, "DATA");
       continue;
     }
-    if (i >= 6 && theFile.substr(i - 6, 6) == "ENDSEC")
+    if (matchesKeyword(aWord, "ENDSEC"))
     {
       aSlices.push_back({aStart, theFile.size()});
       return aSlices;
+    }
+    if (aWord.empty() || aWord.front() != '#')
+    {
+      return {};
     }
     if (aSlices.size() + 1 < theJobs && i >= (aSlices.size() + 1) * aStride)
     {
@@ -251,7 +274,7 @@ RecordBatch parseSlices(std::istream& theStream)
   }
   if (aBuffer->pubseekpos(0, std::ios::in) != std::streampos(0))
   {
-    Standard_Failure::Raise("Cannot rewind STEP input");
+    throw Standard_Failure("Cannot rewind STEP input");
   }
   if (aSize < aMinSize || aSize > aMaxSize)
   {
@@ -270,7 +293,7 @@ RecordBatch parseSlices(std::istream& theStream)
   theStream.seekg(0);
   if (!theStream)
   {
-    Standard_Failure::Raise("Cannot rewind STEP input");
+    throw Standard_Failure("Cannot rewind STEP input");
   }
   if (!isRead)
   {
