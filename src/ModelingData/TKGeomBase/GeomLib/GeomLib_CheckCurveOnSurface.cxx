@@ -1856,12 +1856,10 @@ void GeomLib_CheckCurveOnSurface::perform(
                      anIntervalValues);
     const NCollection_Array1<double> anIntervals     = anIntervalValues.ToArray1();
     const int                        aNbSubIntervals = anIntervals.Length() - 1;
-    // Amortize worker launch and adaptor copying over several knot spans.
-    const int aNbThreads = myIsParallel && aNbSubIntervals >= 24
-                             ? std::min({aNbSubIntervals / 8,
-                                         6,
-                                         OSD_ThreadPool::DefaultPool()->NbDefaultThreadsToLaunch()})
-                             : 1;
+    const int                        aNbThreads =
+      myIsParallel
+                               ? std::min(aNbSubIntervals, OSD_ThreadPool::DefaultPool()->NbDefaultThreadsToLaunch())
+                               : 1;
     Array1OfHCurve aCurveArray(0, aNbThreads - 1);
     Array1OfHCurve aCurveOnSurfaceArray(0, aNbThreads - 1);
     for (int anI = 0; anI < aNbThreads; ++anI)
