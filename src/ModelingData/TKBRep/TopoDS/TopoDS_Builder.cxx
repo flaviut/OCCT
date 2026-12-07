@@ -80,27 +80,24 @@ void TopoDS_Builder::Add(TopoDS_Shape& aShape, const TopoDS_Shape& aComponent) c
 
     if ((aTb[iC] & (1 << iS)) != 0)
     {
-      TopoDS_TShape*         aTShape    = aShape.TShape().get();
-      const TopLoc_Location& aLoc       = aShape.Location();
-      const bool             isReversed = aShape.Orientation() == TopAbs_REVERSED;
-      if (!isReversed && aLoc.IsIdentity())
+      TopoDS_Shape aChild = aComponent;
+
+      // compute the relative Orientation
+      if (aShape.Orientation() == TopAbs_REVERSED)
       {
-        aTShape->myShapes.Append(aComponent);
+        aChild.Reverse();
       }
-      else
+
+      // and the Relative Location
+      const TopLoc_Location& aLoc = aShape.Location();
+      if (!aLoc.IsIdentity())
       {
-        // Store the child relative to the parent.
-        TopoDS_Shape aChild = aComponent;
-        if (isReversed)
-        {
-          aChild.Reverse();
-        }
-        if (!aLoc.IsIdentity())
-        {
-          aChild.Move(aLoc.Inverted(), false);
-        }
-        aTShape->myShapes.Append(std::move(aChild));
+        aChild.Move(aLoc.Inverted(), false);
       }
+
+      // Add to the subshapes list
+      TopoDS_TShape* aTShape = aShape.TShape().get();
+      aTShape->myShapes.Append(aChild);
       aTShape->Modified(true);
     }
     else
