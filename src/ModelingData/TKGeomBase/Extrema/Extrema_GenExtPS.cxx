@@ -54,6 +54,8 @@
 #include <Standard_Integer.hxx>
 #include <NCollection_Array2.hxx>
 
+#include <vector>
+
 // IMPLEMENT_HARRAY1(Extrema_HArray1OfSphere)
 class Bnd_SphereUBTreeSelector : public NCollection_UBTree<int, Bnd_Sphere>::Selector
 {
@@ -630,17 +632,33 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
     //   Or
     // { UEdge(i, j); VEdge(i + 1, j); UEdge(i, j + 1); VEdge(i, j) }
     // Each face row needs one U-edge row and two adjacent V-edge rows.
-    auto fillRow = [&](const Extrema_POnSurfParams* thePoints, Extrema_POnSurfParams* theEdges) {
-      for (int NoV = 1; NoV < myvsample; ++NoV)
+    using Seed = const Extrema_POnSurfParams*;
+    std::vector<Seed> aSeeds(3 * static_cast<size_t>(myvsample));
+    auto*             aUSeeds     = aSeeds.data();
+    auto*             aVPrevSeeds = aUSeeds + myvsample;
+    auto*             aVNextSeeds = aVPrevSeeds + myvsample;
+    // Endpoints already live in the node grid. Only interior seeds need a copy.
+    auto store = [&](const Extrema_POnSurfParams& theSeed, Extrema_POnSurfParams& theSlot) -> Seed {
+      if (&theSeed != &myGridParam)
       {
-        theEdges[NoV - 1] =
-          EdgeSeed<Extrema_VIsoEdge>(thePoints[NoV], thePoints[NoV + 1], thePoint, aDiffTol);
+        return &theSeed;
       }
+      theSlot = theSeed;
+      return &theSlot;
     };
+    auto fillRow =
+      [&](const Extrema_POnSurfParams* thePoints, Extrema_POnSurfParams* theEdges, Seed* theSeeds) {
+        for (int NoV = 1; NoV < myvsample; ++NoV)
+        {
+          const auto& aSeed =
+            EdgeSeed<Extrema_VIsoEdge>(thePoints[NoV], thePoints[NoV + 1], thePoint, aDiffTol);
+          theSeeds[NoV - 1] = store(aSeed, theEdges[NoV - 1]);
+        }
+      };
     auto* aUEdges = myUEdgePntParams.Data();
     auto* aVPrev  = myVEdgePntParams.Data();
     auto* aVNext  = aVPrev + myVEdgePntParams.NbColumns();
-    fillRow(aPoints + aPointStride, aVPrev);
+    fillRow(aPoints + aPointStride, aVPrev, aVPrevSeeds);
 
     double aSqrDist01;
     double aDiffDist;
@@ -650,18 +668,20 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
     {
       const auto* aRow     = aPoints + NoU * aPointStride;
       const auto* aNextRow = aRow + aPointStride;
-      fillRow(aNextRow, aVNext);
+      fillRow(aNextRow, aVNext, aVNextSeeds);
       for (int NoV = 1; NoV <= myvsample; ++NoV)
       {
-        aUEdges[NoV - 1] = EdgeSeed<Extrema_UIsoEdge>(aRow[NoV], aNextRow[NoV], thePoint, aDiffTol);
+        const auto& aSeed =
+          EdgeSeed<Extrema_UIsoEdge>(aRow[NoV], aNextRow[NoV], thePoint, aDiffTol);
+        aUSeeds[NoV - 1] = store(aSeed, aUEdges[NoV - 1]);
       }
       auto* aFaces = myFacePntParams.Data() + NoU * myFacePntParams.NbColumns();
       for (int NoV = 1; NoV < myvsample; NoV++)
       {
-        const auto& aUE0 = aUEdges[NoV - 1];
-        const auto& aUE1 = aUEdges[NoV];
-        const auto& aVE0 = aVPrev[NoV - 1];
-        const auto& aVE1 = aVNext[NoV - 1];
+        const auto& aUE0 = *aUSeeds[NoV - 1];
+        const auto& aUE1 = *aUSeeds[NoV];
+        const auto& aVE0 = *aVPrevSeeds[NoV - 1];
+        const auto& aVE1 = *aVNextSeeds[NoV - 1];
 
         aSqrDist01 = aUE0.Value().SquareDistance(aUE1.Value());
         aDiffDist  = std::abs(aUE0.GetSqrDistance() - aUE1.GetSqrDistance());
@@ -722,6 +742,7 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
         }
       }
       std::swap(aVPrev, aVNext);
+      std::swap(aVPrevSeeds, aVNextSeeds);
     }
 
     // Fill boundary with RealLast square distance.
