@@ -58,6 +58,9 @@
 #include <Standard_ProgramError.hxx>
 
 #include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstring>
 #include <vector>
 
 // IMPLEMENT_HARRAY1(Extrema_HArray1OfSphere)
@@ -228,6 +231,20 @@ Processing:
       - update table TbSel.
 -----------------------------------------------------------------------------*/
 
+struct Extrema_GenExtPS::QueryCache
+{
+  struct Entry
+  {
+    std::array<double, 3>        XYZ;
+    std::vector<Extrema_POnSurf> Roots;
+  };
+
+  occ::handle<Geom_Surface> Surface;
+  size_t                    Revision = 0;
+  std::vector<Entry>        Entries;
+  size_t                    Next = 0;
+};
+
 Extrema_GenExtPS::Extrema_GenExtPS()
     : myumin(0.0),
       myusup(0.0),
@@ -330,6 +347,7 @@ void Extrema_GenExtPS::Initialize(const Adaptor3d_Surface& S,
   mySphereUBTree.Nullify();
   myUParams.Nullify();
   myVParams.Nullify();
+  myQueryCache.reset();
   myInit = false;
 }
 
@@ -1033,6 +1051,10 @@ void Extrema_GenExtPS::solveSeed(const Extrema_POnSurfParams& theParams,
 
 void Extrema_GenExtPS::SetFlag(const Extrema_ExtFlag F)
 {
+  if (myFlag != F)
+  {
+    myQueryCache.reset();
+  }
   myFlag = F;
 }
 
@@ -1040,6 +1062,7 @@ void Extrema_GenExtPS::SetAlgo(const Extrema_ExtAlgo A)
 {
   if (myAlgo != A)
   {
+    myQueryCache.reset();
     myInit = false;
   }
   myAlgo = A;
@@ -1050,20 +1073,52 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
   myDone = false;
   myF.SetPoint(P);
 
+  const auto* anAdaptor = occ::is_instance<GeomAdaptor_Surface>(myS)
+                            ? static_cast<const GeomAdaptor_Surface*>(myS)
+                            : nullptr;
+  const auto* aSpline   = anAdaptor && occ::is_instance<Geom_BSplineSurface>(anAdaptor->Surface())
+                            ? static_cast<const Geom_BSplineSurface*>(anAdaptor->Surface().get())
+                            : nullptr;
+  const bool  isNative  = aSpline != nullptr && !aSpline->HasEvalRepresentation();
+  const std::array<double, 3> aXYZ{P.X(), P.Y(), P.Z()};
+  const bool canCache = isNative && myAlgo == Extrema_ExtAlgo_Grad && myFlag == Extrema_ExtFlag_MIN
+                        && std::isfinite(aXYZ[0]) && std::isfinite(aXYZ[1])
+                        && std::isfinite(aXYZ[2]);
+  if (!canCache)
+  {
+    myQueryCache.reset();
+  }
+  else if (myQueryCache)
+  {
+    if (myQueryCache->Surface != anAdaptor->Surface()
+        || myQueryCache->Revision != aSpline->myRevision.Value)
+    {
+      myQueryCache.reset();
+    }
+    else
+    {
+      for (const auto& anEntry : myQueryCache->Entries)
+      {
+        if (std::memcmp(anEntry.XYZ.data(), aXYZ.data(), sizeof(double) * aXYZ.size()) != 0)
+        {
+          continue;
+        }
+        for (const auto& aRoot : anEntry.Roots)
+        {
+          myF.addPoint(aRoot);
+        }
+        myDone = true;
+        return;
+      }
+    }
+  }
+
   if (myAlgo == Extrema_ExtAlgo_Grad)
   {
     BuildGrid(P);
     int NoU, NoV;
     std::vector<const Extrema_POnSurfParams*> aSeeds;
-    const auto*                               anAdaptor = occ::is_instance<GeomAdaptor_Surface>(myS)
-                                                            ? static_cast<const GeomAdaptor_Surface*>(myS)
-                                                            : nullptr;
-    const auto*                               aSpline =
-      anAdaptor != nullptr && occ::is_instance<Geom_BSplineSurface>(anAdaptor->Surface())
-                                      ? static_cast<const Geom_BSplineSurface*>(anAdaptor->Surface().get())
-                                      : nullptr;
-    const bool toCollect = aSpline != nullptr && !aSpline->HasEvalRepresentation()
-                           && size_t(myusample - 1) * (myvsample - 1) >= 8192;
+    const bool toCollect = isNative && size_t(myusample - 1) * (myvsample - 1) >= 8192;
 
     if (myFlag == Extrema_ExtFlag_MIN || myFlag == Extrema_ExtFlag_MINMAX)
     {
@@ -1303,6 +1358,32 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
       FindSolution(P, aParams);
     }
   }
+
+  // Reuse exact queries only while the native surface and solver settings are unchanged.
+  if (!canCache || !myDone || myF.NbExt() == 0 || myF.NbExt() > 64)
+  {
+    return;
+  }
+  if (!myQueryCache)
+  {
+    myQueryCache           = std::make_unique<QueryCache>();
+    myQueryCache->Surface  = anAdaptor->Surface();
+    myQueryCache->Revision = aSpline->myRevision.Value;
+  }
+  constexpr size_t aCapacity = 8;
+  auto&            aCache    = *myQueryCache;
+  if (aCache.Entries.size() < aCapacity)
+  {
+    aCache.Entries.emplace_back();
+  }
+  auto& anEntry = aCache.Entries[aCache.Next];
+  anEntry.XYZ   = aXYZ;
+  anEntry.Roots.clear();
+  for (int i = 1; i <= myF.NbExt(); ++i)
+  {
+    anEntry.Roots.push_back(myF.Point(i));
+  }
+  aCache.Next = (aCache.Next + 1) % aCapacity;
 }
 
 //=============================================================================

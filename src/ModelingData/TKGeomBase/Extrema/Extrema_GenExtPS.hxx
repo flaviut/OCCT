@@ -28,6 +28,8 @@
 #include <Extrema_ExtFlag.hxx>
 #include <Extrema_ExtAlgo.hxx>
 
+#include <memory>
+
 class Adaptor3d_Surface;
 
 //! It calculates all the extremum distances
@@ -165,6 +167,8 @@ private:
                  Extrema_POnSurfParams&   theScratch);
 
 private:
+  struct QueryCache;
+
   // disallow copies
   Extrema_GenExtPS(const Extrema_GenExtPS&)            = delete;
   Extrema_GenExtPS& operator=(const Extrema_GenExtPS&) = delete;
@@ -194,6 +198,7 @@ private:
   NCollection_Array2<Extrema_POnSurfParams>               myUEdgePntParams;
   NCollection_Array2<Extrema_POnSurfParams>               myVEdgePntParams;
   Extrema_POnSurfParams                                   myGridParam;
+  std::unique_ptr<QueryCache>                             myQueryCache;
 };
 
 #endif // _Extrema_GenExtPS_HeaderFile

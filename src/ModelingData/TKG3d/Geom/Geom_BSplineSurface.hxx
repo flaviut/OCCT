@@ -1301,6 +1301,7 @@ protected:
 
 private:
   friend class GeomAdaptor_Surface;
+  friend class Extrema_GenExtPS;
 
   struct Revision
   {
