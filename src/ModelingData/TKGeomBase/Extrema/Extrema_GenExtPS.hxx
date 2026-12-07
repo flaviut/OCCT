@@ -29,6 +29,7 @@
 #include <Extrema_ExtAlgo.hxx>
 
 class Adaptor3d_Surface;
+class math_FunctionSetRoot;
 
 //! It calculates all the extremum distances
 //! between a point and a surface.
@@ -132,7 +133,9 @@ private:
 
   Standard_EXPORT void FindSolution(const gp_Pnt& P, const Extrema_POnSurfParams& theParams);
 
-  void solveSeed(const Extrema_POnSurfParams& theParams, Extrema_FuncPSNorm& theFunction) const;
+  void solveSeed(const Extrema_POnSurfParams& theParams,
+                 Extrema_FuncPSNorm&          theFunction,
+                 math_FunctionSetRoot&        theSolver) const;
 
   //! Selection of points to build grid, depending on the type of surface
   Standard_EXPORT void GetGridPoints(const Adaptor3d_Surface& theSurf);
