@@ -144,6 +144,8 @@ private:
     const Extrema_POnSurfParams& theParam0,
     const Extrema_POnSurfParams& theParam1,
     const gp_Pnt&                thePoints,
+    const gp_XYZ&                theChord,
+    const double                 theChordSq,
     const double                 theDiffTol);
 
 private:
@@ -175,7 +177,15 @@ private:
   NCollection_Array2<Extrema_POnSurfParams>               myFacePntParams;
   NCollection_Array2<Extrema_POnSurfParams>               myUEdgePntParams;
   NCollection_Array2<Extrema_POnSurfParams>               myVEdgePntParams;
-  Extrema_POnSurfParams                                   myGridParam;
+  // Chords and lengths are invariant across queries on this grid.
+  struct GridChord
+  {
+    gp_XYZ Delta;
+    double SquareLength = 0.0;
+  };
+  NCollection_Array2<GridChord> myUChords;
+  NCollection_Array2<GridChord> myVChords;
+  Extrema_POnSurfParams         myGridParam;
 };
 
 #endif // _Extrema_GenExtPS_HeaderFile
