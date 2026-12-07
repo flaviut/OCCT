@@ -27,6 +27,8 @@
 #include <Interface_Check.hxx>
 #include <TCollection_AsciiString.hxx>
 
+#include <cstring>
+
 // Constant litterales
 namespace TextValue
 {
@@ -158,28 +160,21 @@ StepFile_ReadData::StepFile_ReadData()
 void StepFile_ReadData::CreateNewText(const char* theNewText, int theLenText)
 {
   // Optimization for most frequent entity, CARTESIAN_POINT
-  if (strcmp(theNewText, TextValue::CartesianPoint) == 0)
+  if (theLenText == sizeof(TextValue::CartesianPoint) - 1
+      && std::memcmp(theNewText, TextValue::CartesianPoint, theLenText) == 0)
   {
     myResText = TextValue::CartesianPoint;
     return;
   }
-  //  If error argument exists - prepare size to new text value and old result text
-  const int aLength = (myErrorArg) ? theLenText + (int)strlen(myResText) : theLenText;
-
-  const char* anOldResText = myResText;
-
-  char* aNewResText = static_cast<char*>(myTextAlloc.AllocateOptimal(aLength + 1));
-
-  // If error argument exists - append new text to old result text
-  // Else create new result text
-  if (myErrorArg)
+  const size_t anOldLength = myErrorArg ? std::strlen(myResText) : 0;
+  char* aNewResText = static_cast<char*>(myTextAlloc.AllocateOptimal(anOldLength + theLenText + 1));
+  if (anOldLength != 0)
   {
-    strcpy(aNewResText, anOldResText);
-    strcpy(aNewResText + (int)strlen(anOldResText), theNewText);
-    myResText = aNewResText;
-    return;
+    std::memcpy(aNewResText, myResText, anOldLength);
   }
-  strcpy(aNewResText, theNewText);
+  // The scanner already supplies the token size.
+  std::memcpy(aNewResText + anOldLength, theNewText, theLenText);
+  aNewResText[anOldLength + theLenText] = '\0';
   myResText = aNewResText;
 }
 
