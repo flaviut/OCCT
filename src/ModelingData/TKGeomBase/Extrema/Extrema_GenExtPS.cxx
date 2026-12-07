@@ -241,6 +241,7 @@ struct Extrema_GenExtPS::QueryCache
 
   occ::handle<Geom_Surface> Surface;
   size_t                    Revision = 0;
+  std::array<double, 6>     AdaptorRange;
   std::vector<Entry>        Entries;
   size_t                    Next = 0;
 };
@@ -1084,6 +1085,16 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
   const bool canCache = isNative && myAlgo == Extrema_ExtAlgo_Grad && myFlag == Extrema_ExtFlag_MIN
                         && std::isfinite(aXYZ[0]) && std::isfinite(aXYZ[1])
                         && std::isfinite(aXYZ[2]);
+  std::array<double, 6> anAdaptorRange{};
+  if (canCache)
+  {
+    anAdaptorRange = {anAdaptor->FirstUParameter(),
+                      anAdaptor->LastUParameter(),
+                      anAdaptor->FirstVParameter(),
+                      anAdaptor->LastVParameter(),
+                      anAdaptor->ToleranceU(),
+                      anAdaptor->ToleranceV()};
+  }
   if (!canCache)
   {
     myQueryCache.reset();
@@ -1091,7 +1102,11 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
   else if (myQueryCache)
   {
     if (myQueryCache->Surface != anAdaptor->Surface()
-        || myQueryCache->Revision != aSpline->myRevision.Value)
+        || myQueryCache->Revision != aSpline->myRevision.Value
+        || std::memcmp(myQueryCache->AdaptorRange.data(),
+                       anAdaptorRange.data(),
+                       sizeof(double) * anAdaptorRange.size())
+             != 0)
     {
       myQueryCache.reset();
     }
@@ -1369,6 +1384,7 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
     myQueryCache           = std::make_unique<QueryCache>();
     myQueryCache->Surface  = anAdaptor->Surface();
     myQueryCache->Revision = aSpline->myRevision.Value;
+    myQueryCache->AdaptorRange = anAdaptorRange;
   }
   constexpr size_t aCapacity = 8;
   auto&            aCache    = *myQueryCache;
@@ -1377,7 +1393,8 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
     aCache.Entries.emplace_back();
   }
   auto& anEntry = aCache.Entries[aCache.Next];
-  anEntry.XYZ   = aXYZ;
+  anEntry.Roots.reserve(myF.NbExt());
+  anEntry.XYZ = aXYZ;
   anEntry.Roots.clear();
   for (int i = 1; i <= myF.NbExt(); ++i)
   {
