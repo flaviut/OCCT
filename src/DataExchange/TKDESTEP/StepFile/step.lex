@@ -33,7 +33,6 @@
 %option yyclass="step::scanner"
 %option noyyalloc noyyfree noyyrealloc
 %option case-insensitive
-%option full ecs
 
 %top{
 // This file is part of Open CASCADE Technology software library.
@@ -111,16 +110,7 @@ long string in files Henri.stp and 401.stp*/
 <Text>[\n]         { yymore(); yylineno ++; }   /* newline in text string - increment line counter and keep collecting yytext */
 <Text>[']          { yymore(); }                /* single ' inside text string - keep collecting yytext*/
 <Text>[^\n']+      { yymore(); }                /* a sequence of any characters except ' and \n - keep collecting yytext */
-<Text>['][ \n\r]*[),] {
-  // Leave the delimiter and whitespace for the normal rules.
-  int aLen = YYLeng() - 1;
-  while (YYText()[aLen - 1] != '\'') { --aLen; }
-  yyless(aLen);
-  BEGIN(INITIAL);
-  CreateNewText(YYText(), YYLeng());
-  SetTypeArg(Interface_ParamText);
-  return token::QUID;
-}
+<Text>[']/[" "\n\r]*[\)\,]    { BEGIN(INITIAL); CreateNewText(YYText(),YYLeng()); SetTypeArg(Interface_ParamText); return(token::QUID); } /* end of string (apostrophe followed by comma or closing parenthesis) - reset the scanner to initial state, record the value of all yytext collected */
 
 "	"	{;}
 " "		{;}
@@ -128,13 +118,8 @@ long string in files Henri.stp and 401.stp*/
 [\r]    	{;} /* abv 30.06.00: for reading DOS files */
 [\0]+		{;} /* fix from C21. for test load e3i file with line 15 with null symbols */
 
-#[0-9]+[ \t]*= {
-  int aLen = YYLeng() - 1;
-  while (YYText()[aLen - 1] == ' ' || YYText()[aLen - 1] == '\t') { --aLen; }
-  yyless(aLen);
-  CreateNewText(YYText(), YYLeng());
-  return token::ENTITY;
-}
+#[0-9]+/=		{ CreateNewText(YYText(),YYLeng()); return(token::ENTITY); }
+#[0-9]+/[ 	]*=	{ CreateNewText(YYText(),YYLeng()); return(token::ENTITY); }
 #[0-9]+		{ CreateNewText(YYText(),YYLeng()); return(token::IDENT); }
 [-+0-9][0-9]*	{ CreateNewText(YYText(),YYLeng()); SetTypeArg(Interface_ParamInteger); return(token::QUID); }
 [-+\.0-9][\.0-9]+	{ CreateNewText(YYText(),YYLeng()); SetTypeArg(Interface_ParamReal); return(token::QUID); }
