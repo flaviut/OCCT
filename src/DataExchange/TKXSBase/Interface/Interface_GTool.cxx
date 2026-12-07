@@ -39,8 +39,7 @@ Interface_GTool::Interface_GTool(const occ::handle<Interface_Protocol>& proto, c
 {
   if (nb > 0)
   {
-    thentnum.ReSize(nb);
-    thentmod.ReSize(nb);
+    mySelections.ReSize(nb);
   }
 }
 
@@ -100,19 +99,17 @@ Interface_GeneralLib& Interface_GTool::Lib()
 
 void Interface_GTool::Reservate(const int nb, const bool enforce)
 {
-  const size_t aNbBuckets = thentnum.NbBuckets();
+  const size_t aNbBuckets = mySelections.NbBuckets();
   if (aNbBuckets < static_cast<size_t>(nb) && !enforce)
   {
     return;
   }
-  thentnum.ReSize(static_cast<size_t>(nb));
-  thentmod.ReSize(static_cast<size_t>(nb));
+  mySelections.ReSize(static_cast<size_t>(nb));
 }
 
 void Interface_GTool::ClearEntities()
 {
-  thentnum.Clear();
-  thentmod.Clear();
+  mySelections.Clear();
 }
 
 //=================================================================================================
@@ -123,18 +120,19 @@ bool Interface_GTool::Select(const occ::handle<Standard_Transient>& ent,
                              const bool                             enforce)
 {
   const occ::handle<Standard_Type>& aType = ent->DynamicType();
-  int                               num   = thentmod.FindIndex(aType); // (ent);
-  if (num == 0 || enforce)
+  if (!enforce)
   {
-    if (thelib.Select(ent, gmod, CN))
+    if (const auto* aSelection = mySelections.Seek(aType))
     {
-      num = thentmod.Add(aType, gmod);
-      thentnum.Bind(aType, CN);
+      gmod = aSelection->Module;
+      CN   = aSelection->Case;
       return true;
     }
+  }
+  if (!thelib.Select(ent, gmod, CN))
+  {
     return false;
   }
-  gmod = occ::down_cast<Interface_GeneralModule>(thentmod.FindFromKey(aType));
-  CN   = thentnum.Find(aType);
+  mySelections.Bind(aType, Selection{gmod, CN});
   return true;
 }
