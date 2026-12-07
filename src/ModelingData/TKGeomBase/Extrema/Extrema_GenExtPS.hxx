@@ -149,8 +149,7 @@ private:
   const Extrema_POnSurfParams& EdgeSeed(const Extrema_POnSurfParams& theStart,
                                         const Extrema_POnSurfParams& theEnd,
                                         const gp_Pnt&                thePoint,
-                                        double                       theTol,
-                                        unsigned char&               theStrict);
+                                        double                       theTol);
 
 private:
   // The face pass only needs UV and the identity of the winning grid element.
