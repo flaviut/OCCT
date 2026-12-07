@@ -306,37 +306,25 @@ TopoDS_Shape ShapeBuild_ReShape::applyImpl(const TopoDS_Shape&                  
 
   BRep_Builder aBuilder;
 
-  TopoDS_Shape aResult;
-  int aLocStatus = myStatus;
+  TopoDS_Shape       aResult  = theShape.EmptyCopied();
+  TopAbs_Orientation anOrient = theShape.Orientation();
+  aResult.Orientation(TopAbs_FORWARD); // protect against INTERNAL or EXTERNAL shapes
+  bool aModif     = false;
+  int  aLocStatus = myStatus;
 
-  // Rebuild only after the first changed child; replay the unchanged prefix.
+  // Apply recorded modifications to subshapes
   theInFlight.Add(theShape.TShape());
-  int aChild = 0;
-  for (TopoDS_Iterator anIt(theShape, false); anIt.More(); anIt.Next(), ++aChild)
+  for (TopoDS_Iterator anIt(theShape, false); anIt.More(); anIt.Next())
   {
     const TopoDS_Shape& aSh = anIt.Value();
     aNewShape               = applyImpl(aSh, theUntil, theInFlight);
-    if (aResult.IsNull())
+    if (aNewShape != aSh)
     {
-      if (aNewShape == aSh)
+      if (ShapeExtend::DecodeStatus(myStatus, ShapeExtend_DONE4))
       {
-        if (!aNewShape.IsNull())
-        {
-          aLocStatus |= ShapeExtend::EncodeStatus(ShapeExtend_DONE3);
-        }
-        continue;
+        aLocStatus |= ShapeExtend::EncodeStatus(ShapeExtend_DONE4);
       }
-      aResult = theShape.EmptyCopied();
-      aResult.Orientation(TopAbs_FORWARD); // protect against INTERNAL or EXTERNAL shapes
-      TopoDS_Iterator aPrefix(theShape, false);
-      for (int i = 0; i < aChild; ++i, aPrefix.Next())
-      {
-        aBuilder.Add(aResult, aPrefix.Value());
-      }
-    }
-    if (aNewShape != aSh && ShapeExtend::DecodeStatus(myStatus, ShapeExtend_DONE4))
-    {
-      aLocStatus |= ShapeExtend::EncodeStatus(ShapeExtend_DONE4);
+      aModif = true;
     }
     if (aNewShape.IsNull())
     {
@@ -369,7 +357,7 @@ TopoDS_Shape ShapeBuild_ReShape::applyImpl(const TopoDS_Shape&                  
     }
   }
   theInFlight.Remove(theShape.TShape());
-  if (aResult.IsNull())
+  if (!aModif)
   {
     return theShape;
   }
@@ -384,7 +372,7 @@ TopoDS_Shape ShapeBuild_ReShape::applyImpl(const TopoDS_Shape&                  
   {
     aResult.Closed(BRep_Tool::IsClosed(aResult));
   }
-  aResult.Orientation(theShape.Orientation());
+  aResult.Orientation(anOrient);
   myStatus = aLocStatus;
 
   replace(theShape, aResult, aResult.IsNull() ? TReplacementKind_Remove : TReplacementKind_Modify);
