@@ -27,7 +27,6 @@
 #include <Standard_ErrorHandler.hxx>
 #include <Standard_Failure.hxx>
 #include <Standard_Transient.hxx>
-#include <StepAP214_Protocol.hxx>
 #include <StepData_FileRecognizer.hxx>
 #include <StepData_Protocol.hxx>
 #include <StepData_ReadWriteModule.hxx>
@@ -43,8 +42,7 @@
 StepData_StepReaderTool::StepData_StepReaderTool(const occ::handle<StepData_StepReaderData>& reader,
                                                  const occ::handle<StepData_Protocol>& protocol)
     : theglib(protocol), // General library from protocol
-      therlib(protocol), // Reader library from protocol
-      myCacheAP214(occ::is_instance<StepAP214_Protocol>(protocol))
+      therlib(protocol)  // Reader library from protocol
 {
   SetData(reader, protocol);
 }
@@ -223,35 +221,6 @@ void StepData_StepReaderTool::BeginRead(const occ::handle<Interface_InterfaceMod
 
 //=================================================================================================
 
-StepData_StepReaderTool::ReaderCase StepData_StepReaderTool::selectReader(
-  const occ::handle<Standard_Transient>& theEntity)
-{
-  const Standard_Type* aType =
-    myCacheAP214 && !theEntity.IsNull() ? theEntity->DynamicType().get() : nullptr;
-  if (aType != nullptr)
-  {
-    if (const ReaderCase* aCase = myCases.Seek(aType))
-    {
-      return *aCase;
-    }
-  }
-
-  occ::handle<Interface_ReaderModule> aModule;
-  int                                 aNumber = 0;
-  if (!therlib.Select(theEntity, aModule, aNumber))
-  {
-    return {};
-  }
-
-  ReaderCase aCase{occ::down_cast<StepData_ReadWriteModule>(aModule), aNumber};
-  // Only cache native AP214 dispatch. Late-bound entity descriptions are instance-specific.
-  if (aType != nullptr && Protocol()->TypeNumber(theEntity->DynamicType()) == aNumber)
-  {
-    myCases.Bind(aType, aCase);
-  }
-  return aCase;
-}
-
 // Analyze a STEP record and populate the corresponding entity
 // Returns true if analysis was successful (no failures)
 bool StepData_StepReaderTool::AnalyseRecord(const int                              num,
@@ -259,10 +228,15 @@ bool StepData_StepReaderTool::AnalyseRecord(const int                           
                                             occ::handle<Interface_Check>&          acheck)
 {
   DeclareAndCast(StepData_StepReaderData, stepdat, Data());
-  const ReaderCase aCase = selectReader(anent);
-  if (!aCase.Module.IsNull())
+  occ::handle<Interface_ReaderModule> imodule;
+  int                                 CN;
+  // Try to find appropriate reader module for this entity type
+  if (therlib.Select(anent, imodule, CN))
   {
-    aCase.Module->ReadStep(aCase.Case, stepdat, num, acheck, anent);
+    // Cast to STEP-specific module and read the entity data
+    occ::handle<StepData_ReadWriteModule> module =
+      occ::down_cast<StepData_ReadWriteModule>(imodule);
+    module->ReadStep(CN, stepdat, num, acheck, anent);
   }
   else
   {
