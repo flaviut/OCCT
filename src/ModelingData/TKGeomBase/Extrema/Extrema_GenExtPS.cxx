@@ -694,10 +694,7 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
           const Extrema_POnSurfParams& aEMin =
             aUEMin.GetSqrDistance() < aVEMin.GetSqrDistance() ? aUEMin : aVEMin;
 
-          auto& aSeed = aFaces[NoV];
-          aEMin.Parameter(aSeed.U, aSeed.V);
-          aEMin.GetIndices(aSeed.IndexU, aSeed.IndexV);
-          aSeed.Type = aEMin.GetElementType();
+          aFaces[NoV] = aEMin;
         }
         else
         {
@@ -716,14 +713,29 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
           aVE1.Parameter(aU[1], aV[1]);
           aVPar = 0.5 * (aV[0] + aV[1]);
 
-          // Preserve evaluation order and errors from custom adaptors.
-          (void)myS->Value(aUPar, aVPar);
-          aFaces[NoV] = {aUPar, aVPar, NoU, NoV, Extrema_Face};
+          Extrema_POnSurfParams aParam(aUPar, aVPar, myS->Value(aUPar, aVPar));
+
+          aParam.SetElementType(Extrema_Face);
+          aParam.SetSqrDistance(thePoint.SquareDistance(aParam.Value()));
+          aParam.SetIndices(NoU, NoV);
+          aFaces[NoV] = aParam;
         }
       }
       std::swap(aVPrev, aVNext);
     }
 
+    // Fill boundary with RealLast square distance.
+    for (int NoV = 0; NoV <= myvsample; NoV++)
+    {
+      myFacePntParams.ChangeValue(0, NoV).SetSqrDistance(RealLast());
+      myFacePntParams.ChangeValue(myusample, NoV).SetSqrDistance(RealLast());
+    }
+
+    for (int NoU = 1; NoU < myusample; NoU++)
+    {
+      myFacePntParams.ChangeValue(NoU, 0).SetSqrDistance(RealLast());
+      myFacePntParams.ChangeValue(NoU, myvsample).SetSqrDistance(RealLast());
+    }
   }
 }
 
@@ -905,22 +917,14 @@ void Extrema_GenExtPS::BuildTree()
   aFiller.Fill();
 }
 
-void Extrema_GenExtPS::FindSolution(const Extrema_POnSurfParams& theParams)
-{
-  double aU, aV;
-  theParams.Parameter(aU, aV);
-  FindSolution(aU, aV);
-}
-
-void Extrema_GenExtPS::FindSolution(double theU, double theV)
+void Extrema_GenExtPS::FindSolution(const gp_Pnt& /*P*/, const Extrema_POnSurfParams& theParams)
 {
   math_Vector Tol(1, 2);
   Tol(1) = mytolu;
   Tol(2) = mytolv;
 
   math_Vector UV(1, 2);
-  UV(1) = theU;
-  UV(2) = theV;
+  theParams.Parameter(UV(1), UV(2));
 
   math_Vector UVinf(1, 2), UVsup(1, 2);
   UVinf(1) = myumin;
@@ -963,6 +967,8 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
       Extrema_ElementType anElemType;
       int                 iU;
       int                 iV;
+      int                 iU2;
+      int                 iV2;
       bool                isMin;
       int                 i;
 
@@ -970,10 +976,10 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
       {
         for (NoV = 1; NoV < myvsample; NoV++)
         {
-          const auto& aParam = myFacePntParams.Value(NoU, NoV);
+          const Extrema_POnSurfParams& aParam = myFacePntParams.Value(NoU, NoV);
 
           isMin      = false;
-          anElemType = aParam.Type;
+          anElemType = aParam.GetElementType();
 
           if (anElemType == Extrema_Face)
           {
@@ -982,8 +988,7 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
           else
           {
             // Check if it is a boundary edge or corner vertex.
-            iU = aParam.IndexU;
-            iV = aParam.IndexV;
+            aParam.GetIndices(iU, iV);
 
             if (anElemType == Extrema_UIsoEdge)
             {
@@ -1005,17 +1010,25 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
                   || (anElemType == Extrema_Node && (iU == 1 || iU == myusample)))
               {
                 // Check the down face.
-                const auto& aDownParam = myFacePntParams.Value(NoU, NoV - 1);
-                isMin                  = aDownParam.Type == anElemType && aDownParam.IndexU == iU
-                        && aDownParam.IndexV == iV;
+                const Extrema_POnSurfParams& aDownParam = myFacePntParams.Value(NoU, NoV - 1);
+
+                if (aDownParam.GetElementType() == anElemType)
+                {
+                  aDownParam.GetIndices(iU2, iV2);
+                  isMin = (iU == iU2 && iV == iV2);
+                }
               }
               else if (anElemType == Extrema_VIsoEdge
                        || (anElemType == Extrema_Node && (iV == 1 || iV == myvsample)))
               {
                 // Check the right face.
-                const auto& aRightParam = myFacePntParams.Value(NoU - 1, NoV);
-                isMin                   = aRightParam.Type == anElemType && aRightParam.IndexU == iU
-                        && aRightParam.IndexV == iV;
+                const Extrema_POnSurfParams& aRightParam = myFacePntParams.Value(NoU - 1, NoV);
+
+                if (aRightParam.GetElementType() == anElemType)
+                {
+                  aRightParam.GetIndices(iU2, iV2);
+                  isMin = (iU == iU2 && iV == iV2);
+                }
               }
               else if (iU == NoU && iV == NoV)
               {
@@ -1023,15 +1036,22 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
                 // to check lower-left, lower and left faces.
                 isMin = true;
 
-                const FaceSeed* anOtherParam[3] = {
+                const Extrema_POnSurfParams* anOtherParam[3] = {
                   &myFacePntParams.Value(NoU, NoV - 1),     // Down
                   &myFacePntParams.Value(NoU - 1, NoV - 1), // Lower-left
                   &myFacePntParams.Value(NoU - 1, NoV)};    // Left
 
                 for (i = 0; i < 3 && isMin; i++)
                 {
-                  isMin = anOtherParam[i]->Type == Extrema_Node && anOtherParam[i]->IndexU == iU
-                          && anOtherParam[i]->IndexV == iV;
+                  if (anOtherParam[i]->GetElementType() == Extrema_Node)
+                  {
+                    anOtherParam[i]->GetIndices(iU2, iV2);
+                    isMin = (iU == iU2 && iV == iV2);
+                  }
+                  else
+                  {
+                    isMin = false;
+                  }
                 }
               }
             }
@@ -1039,7 +1059,7 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
 
           if (isMin)
           {
-            FindSolution(aParam.U, aParam.V);
+            FindSolution(P, aParam);
           }
         }
       }
@@ -1071,7 +1091,7 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
               && (aParam7.GetSqrDistance() <= Dist) && (aParam8.GetSqrDistance() <= Dist))
           {
             // Find maximum.
-            FindSolution(myPoints.Value(NoU, NoV));
+            FindSolution(P, myPoints.Value(NoU, NoV));
           }
         }
       }
@@ -1095,7 +1115,7 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
 
       aParams.SetSqrDistance(P.SquareDistance(aParams.Value()));
       aParams.SetIndices(aSph.U(), aSph.V());
-      FindSolution(aParams);
+      FindSolution(P, aParams);
     }
     if (myFlag == Extrema_ExtFlag_MAX || myFlag == Extrema_ExtFlag_MINMAX)
     {
@@ -1112,7 +1132,7 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
       aParams.SetSqrDistance(P.SquareDistance(aParams.Value()));
       aParams.SetIndices(aSph.U(), aSph.V());
 
-      FindSolution(aParams);
+      FindSolution(P, aParams);
     }
   }
 }

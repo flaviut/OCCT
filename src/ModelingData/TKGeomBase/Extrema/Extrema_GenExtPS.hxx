@@ -130,8 +130,7 @@ public:
 private:
   Standard_EXPORT void BuildTree();
 
-  void FindSolution(double theU, double theV);
-  void FindSolution(const Extrema_POnSurfParams& theParams);
+  Standard_EXPORT void FindSolution(const gp_Pnt& P, const Extrema_POnSurfParams& theParams);
 
   //! Selection of points to build grid, depending on the type of surface
   Standard_EXPORT void GetGridPoints(const Adaptor3d_Surface& theSurf);
@@ -152,16 +151,6 @@ private:
                                         double                       theTol);
 
 private:
-  // The face pass only needs UV and the identity of the winning grid element.
-  struct FaceSeed
-  {
-    double              U      = 0.0;
-    double              V      = 0.0;
-    int                 IndexU = 0;
-    int                 IndexV = 0;
-    Extrema_ElementType Type   = Extrema_Node;
-  };
-
   // disallow copies
   Extrema_GenExtPS(const Extrema_GenExtPS&)            = delete;
   Extrema_GenExtPS& operator=(const Extrema_GenExtPS&) = delete;
@@ -187,7 +176,7 @@ private:
   Extrema_ExtAlgo                                         myAlgo;
   occ::handle<NCollection_HArray1<double>>                myUParams;
   occ::handle<NCollection_HArray1<double>>                myVParams;
-  NCollection_Array2<FaceSeed>                            myFacePntParams;
+  NCollection_Array2<Extrema_POnSurfParams>               myFacePntParams;
   NCollection_Array2<Extrema_POnSurfParams>               myUEdgePntParams;
   NCollection_Array2<Extrema_POnSurfParams>               myVEdgePntParams;
   Extrema_POnSurfParams                                   myGridParam;
