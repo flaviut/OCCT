@@ -240,7 +240,7 @@ public:
   void ClearEvalRepresentation()
   {
     myEvalRep.Nullify();
-    ++myRevision;
+    ++myRevision.Value;
   }
 
   //! Exchanges the u and v parametric directions on
@@ -1302,7 +1302,19 @@ protected:
 private:
   friend class GeomAdaptor_Surface;
 
-  size_t                                     myRevision      = 0;
+  struct Revision
+  {
+    size_t Value = 0;
+
+    // Assignment replaces the geometry, not its revision history.
+    Revision& operator=(const Revision&)
+    {
+      ++Value;
+      return *this;
+    }
+  };
+
+  Revision                                   myRevision;
   NCollection_Array2<gp_Pnt>                 myPoles;
   NCollection_Array2<double>                 myWeights;
   NCollection_Array1<double>                 myUKnots;

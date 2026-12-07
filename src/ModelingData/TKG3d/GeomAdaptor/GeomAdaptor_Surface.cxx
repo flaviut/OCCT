@@ -982,11 +982,12 @@ double GeomAdaptor_Surface::VPeriod() const
 
 void GeomAdaptor_Surface::updateSplineCache(const BSplineData& theData) const
 {
-  if (mySplineRevision != theData.Surface->myRevision)
+  const size_t aRevision = theData.Surface->myRevision.Value;
+  if (mySplineRevision != aRevision)
   {
     mySplineSpans.Clear();
     theData.Cache.Nullify();
-    mySplineRevision = theData.Surface->myRevision;
+    mySplineRevision = aRevision;
   }
 }
 
