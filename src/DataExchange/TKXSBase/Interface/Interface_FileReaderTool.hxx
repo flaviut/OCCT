@@ -194,9 +194,6 @@ protected:
   Standard_EXPORT Interface_FileReaderTool();
 
 private:
-  occ::handle<Standard_Transient> loadEntity(const int num,
-                                             occ::handle<Interface_Check>& theScratch);
-
   occ::handle<Interface_Protocol>                                   theproto;
   occ::handle<Interface_FileReaderData>                             thereader;
   occ::handle<Interface_InterfaceModel>                             themodel;
