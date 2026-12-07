@@ -462,76 +462,59 @@ void Extrema_GenExtPS::GetGridPoints(const Adaptor3d_Surface& theSurf)
   }
 }
 
-/*
- * This function computes the point on surface parameters on edge.
- * if it coincides with theParam0 or theParam1, it is returned.
- */
-const Extrema_POnSurfParams& Extrema_GenExtPS::ComputeEdgeParameters(
-  const bool                   IsUEdge,
-  const Extrema_POnSurfParams& theParam0,
-  const Extrema_POnSurfParams& theParam1,
-  const gp_Pnt&                thePoint,
-  const double                 theDiffTol)
+const Extrema_POnSurfParams& Extrema_GenExtPS::EdgeInterior(Extrema_ElementType          theType,
+                                                            const Extrema_POnSurfParams& theStart,
+                                                            const Extrema_POnSurfParams& theEnd,
+                                                            const gp_Pnt&                thePoint,
+                                                            double theLengthSq)
 {
-  const double aSqrDist01 = theParam0.Value().SquareDistance(theParam1.Value());
+  const gp_XYZ aDelta = thePoint.XYZ() - theStart.Value().XYZ();
+  const gp_XYZ anEdge = theEnd.Value().XYZ() - theStart.Value().XYZ();
+  const double aRatio = aDelta.Dot(anEdge) / theLengthSq;
 
-  if (aSqrDist01 <= theDiffTol)
+  double aU, aV, anEndU, anEndV;
+  theStart.Parameter(aU, aV);
+  theEnd.Parameter(anEndU, anEndV);
+  if (theType == Extrema_UIsoEdge)
   {
-    // The points are confused. Get the first point and change its type.
-    return theParam0;
+    aU += aRatio * (anEndU - aU);
   }
   else
   {
-    const double aDiffDist = std::abs(theParam0.GetSqrDistance() - theParam1.GetSqrDistance());
-
-    if (aDiffDist >= aSqrDist01 - theDiffTol)
-    {
-      // The shortest distance is one of the nodes.
-      if (theParam0.GetSqrDistance() > theParam1.GetSqrDistance())
-      {
-        // The shortest distance is the point 1.
-        return theParam1;
-      }
-      else
-      {
-        // The shortest distance is the point 0.
-        return theParam0;
-      }
-    }
-    else
-    {
-      // The shortest distance is inside the edge.
-      gp_XYZ aPoP(thePoint.XYZ().Subtracted(theParam0.Value().XYZ()));
-      gp_XYZ aPoP1(theParam1.Value().XYZ().Subtracted(theParam0.Value().XYZ()));
-      double aRatio = aPoP.Dot(aPoP1) / aSqrDist01;
-      double aU[2];
-      double aV[2];
-
-      theParam0.Parameter(aU[0], aV[0]);
-      theParam1.Parameter(aU[1], aV[1]);
-
-      double aUPar = aU[0];
-      double aVPar = aV[0];
-
-      if (IsUEdge)
-      {
-        aUPar += aRatio * (aU[1] - aU[0]);
-      }
-      else
-      {
-        aVPar += aRatio * (aV[1] - aV[0]);
-      }
-
-      myGridParam.SetParameters(aUPar, aVPar, myS->Value(aUPar, aVPar));
-      int anIndices[2];
-
-      theParam0.GetIndices(anIndices[0], anIndices[1]);
-      myGridParam.SetElementType(IsUEdge ? Extrema_UIsoEdge : Extrema_VIsoEdge);
-      myGridParam.SetSqrDistance(thePoint.SquareDistance(myGridParam.Value()));
-      myGridParam.SetIndices(anIndices[0], anIndices[1]);
-      return myGridParam;
-    }
+    aV += aRatio * (anEndV - aV);
   }
+
+  int anIndexU, anIndexV;
+  theStart.GetIndices(anIndexU, anIndexV);
+  myGridParam.SetParameters(aU, aV, myS->Value(aU, aV));
+  myGridParam.SetElementType(theType);
+  myGridParam.SetSqrDistance(thePoint.SquareDistance(myGridParam.Value()));
+  myGridParam.SetIndices(anIndexU, anIndexV);
+  return myGridParam;
+}
+
+// Keep the endpoint tests in the grid loop; only an interior seed evaluates the surface.
+template <Extrema_ElementType Type>
+inline const Extrema_POnSurfParams& Extrema_GenExtPS::EdgeSeed(
+  const Extrema_POnSurfParams& theStart,
+  const Extrema_POnSurfParams& theEnd,
+  const gp_Pnt&                thePoint,
+  double                       theTol)
+{
+  const double aLengthSq = theStart.Value().SquareDistance(theEnd.Value());
+  if (aLengthSq <= theTol)
+  {
+    return theStart;
+  }
+
+  const double aStartDist = theStart.GetSqrDistance();
+  const double anEndDist  = theEnd.GetSqrDistance();
+  if (std::abs(aStartDist - anEndDist) >= aLengthSq - theTol)
+  {
+    return aStartDist > anEndDist ? theEnd : theStart;
+  }
+
+  return EdgeInterior(Type, theStart, theEnd, thePoint, aLengthSq);
 }
 
 void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
@@ -651,10 +634,9 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
       {
         const auto& aParam0 = myPoints.Value(theRow, NoV);
         const auto& aParam1 = myPoints.Value(theRow, NoV + 1);
-        myVEdgePntParams.SetValue(
-          theSlot,
-          NoV,
-          ComputeEdgeParameters(false, aParam0, aParam1, thePoint, aDiffTol));
+        myVEdgePntParams.SetValue(theSlot,
+                                  NoV,
+                                  EdgeSeed<Extrema_VIsoEdge>(aParam0, aParam1, thePoint, aDiffTol));
       }
     };
     fillRow(1, 0);
@@ -671,10 +653,9 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
       {
         const auto& aParam0 = myPoints.Value(NoU, NoV);
         const auto& aParam1 = myPoints.Value(NoU + 1, NoV);
-        myUEdgePntParams.SetValue(
-          1,
-          NoV,
-          ComputeEdgeParameters(true, aParam0, aParam1, thePoint, aDiffTol));
+        myUEdgePntParams.SetValue(1,
+                                  NoV,
+                                  EdgeSeed<Extrema_UIsoEdge>(aParam0, aParam1, thePoint, aDiffTol));
       }
       for (int NoV = 1; NoV < myvsample; NoV++)
       {

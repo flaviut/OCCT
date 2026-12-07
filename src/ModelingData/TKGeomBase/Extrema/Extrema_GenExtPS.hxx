@@ -138,13 +138,17 @@ private:
   //! Creation of grid of parametric points
   Standard_EXPORT void BuildGrid(const gp_Pnt& thePoint);
 
-  //! Compute new edge parameters.
-  Standard_EXPORT const Extrema_POnSurfParams& ComputeEdgeParameters(
-    const bool                   IsUEdge,
-    const Extrema_POnSurfParams& theParam0,
-    const Extrema_POnSurfParams& theParam1,
-    const gp_Pnt&                thePoints,
-    const double                 theDiffTol);
+  const Extrema_POnSurfParams& EdgeInterior(Extrema_ElementType          theType,
+                                            const Extrema_POnSurfParams& theStart,
+                                            const Extrema_POnSurfParams& theEnd,
+                                            const gp_Pnt&                thePoint,
+                                            double                       theLengthSq);
+
+  template <Extrema_ElementType Type>
+  const Extrema_POnSurfParams& EdgeSeed(const Extrema_POnSurfParams& theStart,
+                                        const Extrema_POnSurfParams& theEnd,
+                                        const gp_Pnt&                thePoint,
+                                        double                       theTol);
 
 private:
   // disallow copies
