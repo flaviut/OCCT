@@ -1494,7 +1494,7 @@ bool MinComputing(GeomLib_CheckCurveOnSurface_TargetFunc& theFunction,
       continue;
     }
     auto aLocal = MathUtils::MakeScalar([&](double theParameter, double& theValue) {
-      if (theParameter == aSeed)
+      if (aSeed != 0.5 && theParameter == aSeed)
       {
         theValue = aSeedValue;
         return true;
@@ -1513,7 +1513,8 @@ bool MinComputing(GeomLib_CheckCurveOnSurface_TargetFunc& theFunction,
     });
     MathUtils::Config aConfig;
     aConfig.XTolerance  = Precision::PConfusion() / std::max(1.0, aBracket.Length());
-    const auto aMinimum = MathOpt::Brent(aLocal, 0.0, 1.0, aSeed, aConfig);
+    const auto aMinimum = aSeed == 0.5 ? MathOpt::Brent(aLocal, 0.0, 1.0, aConfig)
+                                       : MathOpt::Brent(aLocal, 0.0, 1.0, aSeed, aConfig);
     if (!aMinimum.IsDone())
     {
       return false;
