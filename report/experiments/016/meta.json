@@ -1,0 +1,24 @@
+{
+  "exp": 16,
+  "title": "Project nonperiodic splines with a tree",
+  "commit": "95df842",
+  "hypothesis": "Use existing spatial index for nearest projection seed rather than a full grid scan.",
+  "intuition": "Use existing spatial index for nearest projection seed rather than a full grid scan.",
+  "prediction": "Potential 25\u201330% EixoY gain. Reject if projection causes material differences in edge or face geometry.",
+  "status": "discard",
+  "metric": 0.0,
+  "resource": 0.0,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 9.502526,
+      "read": 0.664794,
+      "transfer": 8.837732
+    }
+  ],
+  "per_input": {
+    "eixoy": 9.502526
+  },
+  "verdict": "Only 4\u20135% faster on EixoY; numerically different projected curves, with no proof that nearest-node seeding preserves the selected projection.",
+  "reflection": "A nearest sample is not necessarily in the basin of the closest surface point."
+}

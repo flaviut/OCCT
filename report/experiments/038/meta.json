@@ -1,0 +1,43 @@
+{
+  "exp": 38,
+  "title": "Copy STEP tokens by length",
+  "commit": "d8cf09e",
+  "hypothesis": "Avoid comparison and strcpy scans in the 4.88 s lexer/parser stage.",
+  "intuition": "Avoid comparison and strcpy scans in the 4.88 s lexer/parser stage.",
+  "prediction": "Cut Voron read by at least 3% and preserve both imported models.",
+  "status": "discard",
+  "metric": 22.670004041977954,
+  "resource": 1.7359161376953125,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 9.097262,
+      "read": 0.679981,
+      "transfer": 8.417282
+    },
+    {
+      "input": "voron #1",
+      "value": 56.946513,
+      "read": 9.840634,
+      "transfer": 47.105879
+    },
+    {
+      "input": "eixoy #2",
+      "value": 9.021628,
+      "read": 0.669687,
+      "transfer": 8.351941
+    },
+    {
+      "input": "voron #2",
+      "value": 56.512385,
+      "read": 9.843937,
+      "transfer": 46.668447
+    }
+  ],
+  "per_input": {
+    "eixoy": 9.059366069573299,
+    "voron": 56.729033722279326
+  },
+  "verdict": "Voron reader 9.96 to 9.84 s; total improved by only 0.1%. Both output checks passed.",
+  "reflection": "Token copying is not a large enough opportunity."
+}

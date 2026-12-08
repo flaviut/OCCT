@@ -1,0 +1,24 @@
+{
+  "exp": 11,
+  "title": "Replace particle swarm with bracketed Brent",
+  "commit": "6c16abc",
+  "hypothesis": "Use the existing interval sampling and Brent refinements instead of both those and a particle swarm.",
+  "intuition": "Use the existing interval sampling and Brent refinements instead of both those and a particle swarm.",
+  "prediction": "Cut Voron load by 8-12% if brackets identify the same extrema. Reject if geometry or metadata changes.",
+  "status": "crash",
+  "metric": 0.0,
+  "resource": 0.0,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 9.652911,
+      "read": 0.654918,
+      "transfer": 8.997992
+    }
+  ],
+  "per_input": {
+    "eixoy": 9.652911000000001
+  },
+  "verdict": "Rejected: serialized geometry changed on EixoY.",
+  "reflection": "Removing global exploration changed the chosen extrema. No Voron timing was taken because the first correctness gate failed."
+}

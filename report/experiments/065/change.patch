@@ -1,0 +1,48 @@
+commit 979aa320047f6cb835df4798db2a84264b9cfe56
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 15:16:59 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 15:16:59 2026 -0500
+
+    Scope the share iterator to each entity
+    
+    A general module can replace the iterator content. Do not carry that
+    replacement into the next entity.
+
+diff --git a/src/DataExchange/TKXSBase/Interface/Interface_Graph.cxx b/src/DataExchange/TKXSBase/Interface/Interface_Graph.cxx
+index c9414364a2..5af0000c00 100644
+--- a/src/DataExchange/TKXSBase/Interface/Interface_Graph.cxx
++++ b/src/DataExchange/TKXSBase/Interface/Interface_Graph.cxx
+@@ -191,7 +191,6 @@ void Interface_Graph::Evaluate()
+     new NCollection_IncAllocator(NCollection_IncAllocator::THE_MINIMUM_BLOCK_SIZE);
+   occ::handle<NCollection_HSequence<occ::handle<Standard_Transient>>> aListOfEntities =
+     new NCollection_HSequence<occ::handle<Standard_Transient>>();
+-  Interface_EntityIterator anIter(aListOfEntities);
+   for (int i = 1; i <= anEntityNumber; i++)
+   {
+     aListOfEntities->Clear(anAlloc2);
+@@ -211,13 +210,21 @@ void Interface_Graph::Evaluate()
+ 
+     occ::handle<Interface_GeneralModule> aModule;
+     int                                  aCN;
+-    if (themodel->GTool()->Select(aCurEnt, aModule, aCN))
++    if (!themodel->GTool()->Select(aCurEnt, aModule, aCN))
+     {
+-      aModule->FillShared(themodel, aCN, aCurEnt, anIter);
++      continue;
++    }
++
++    Interface_EntityIterator anIter(aListOfEntities);
++    aModule->FillShared(themodel, aCN, aCurEnt, anIter);
++    const auto& aContent = anIter.Content();
++    if (aContent.IsNull())
++    {
++      continue;
+     }
+ 
+     // Walk sequence nodes directly; indexed iteration repeats the lookup for each share.
+-    for (const auto& anEntShare : anIter.Content()->Sequence())
++    for (const auto& anEntShare : aContent->Sequence())
+     {
+       if (anEntShare == anEntity)
+       {

@@ -1,0 +1,73 @@
+{
+  "exp": 51,
+  "title": "Parallelize STEP syntax parsing with ordered records",
+  "commit": "313ce94",
+  "hypothesis": "Reuse the existing lexer and parser per top-level chunk. Keep conversion, reference resolution and publication serial; fall back to the original path on errors.",
+  "intuition": "Reuse the existing lexer and parser per top-level chunk. Keep conversion, reference resolution and publication serial; fall back to the original path on errors.",
+  "prediction": "Save at least 3 s in Voron read and preserve both geometry and XCAF outputs.",
+  "status": "discard",
+  "metric": 10.936024868150223,
+  "resource": 2.2647171020507812,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 6.851714,
+      "read": 0.428189,
+      "transfer": 6.423525
+    },
+    {
+      "input": "voron #1",
+      "value": 17.437461,
+      "read": 6.271438,
+      "transfer": 11.166023
+    },
+    {
+      "input": "eixoy #2",
+      "value": 6.790214,
+      "read": 0.430439,
+      "transfer": 6.359774
+    },
+    {
+      "input": "voron #2",
+      "value": 17.6308,
+      "read": 6.191768,
+      "transfer": 11.439032
+    }
+  ],
+  "per_input": {
+    "eixoy": 6.820894686681213,
+    "voron": 17.533864017916876
+  },
+  "verdict": "Voron read fell from 9.94 to 6.23 s; EixoY read fell from 0.68 to 0.43 s.",
+  "reflection": "Both outputs matched. Superseded because the split rule and diagnostic fallback needed hardening.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.6757375888138827,
+        "transfer_s": 6.4546822105761334,
+        "primary_metric": 7.130461047521401,
+        "peak_rss_kib": 196582.3558715278
+      },
+      "voron": {
+        "read_s": 9.93890325154959,
+        "transfer_s": 11.382222371792338,
+        "primary_metric": 21.321189757343422,
+        "peak_rss_kib": 1972132.8028345353
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.42931252598893505,
+        "transfer_s": 6.391570017088916,
+        "primary_metric": 6.820894686681213,
+        "peak_rss_kib": 235949.75563454183
+      },
+      "voron": {
+        "read_s": 6.231475677749533,
+        "transfer_s": 11.301703164113627,
+        "primary_metric": 17.533864017916873,
+        "peak_rss_kib": 2364901.6699321773
+      }
+    }
+  }
+}

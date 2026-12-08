@@ -1,0 +1,44 @@
+{
+  "exp": 17,
+  "title": "Prune surface-knot crossing searches",
+  "commit": "03edbe4",
+  "hypothesis": "Use the pcurve convex hull to skip knots that cannot intersect.",
+  "intuition": "Use the pcurve convex hull to skip knots that cannot intersect.",
+  "prediction": "Preserve numeric geometry and save roughly 3\u20135% on EixoY.",
+  "status": "keep",
+  "metric": 26.065309827663658,
+  "resource": 1.7258872985839844,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 9.459575,
+      "read": 0.642589,
+      "transfer": 8.816986
+    },
+    {
+      "input": "voron #1",
+      "value": 71.830402,
+      "read": 9.642653,
+      "transfer": 62.187749
+    },
+    {
+      "input": "eixoy #2",
+      "value": 9.408555,
+      "read": 0.645292,
+      "transfer": 8.763263
+    },
+    {
+      "input": "voron #2",
+      "value": 72.201915,
+      "read": 9.665693,
+      "transfer": 62.536221
+    }
+  ],
+  "per_input": {
+    "eixoy": 9.434030510027247,
+    "voron": 72.01591893199605
+  },
+  "verdict": "EixoY takes 9.43 s and Voron takes 72.02 s. Topology, geometry and XCAF metadata match.",
+  "reflection": "The pole hull rules out expensive root searches without removing possible crossings.",
+  "patch": "patches/0008-prune-surface-knot-crossings.patch"
+}

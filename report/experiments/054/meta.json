@@ -1,0 +1,73 @@
+{
+  "exp": 54,
+  "title": "Parse STEP slices without fragment copies",
+  "commit": "1a649aa",
+  "hypothesis": "Feed three spans to the existing scanner instead of copying the file bytes into worker-owned strings.",
+  "intuition": "Feed three spans to the existing scanner instead of copying the file bytes into worker-owned strings.",
+  "prediction": "Reduce Voron reader peak RSS and keep the parser speedup.",
+  "status": "discard",
+  "metric": 13.554950915120791,
+  "resource": 1.8868522644042969,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 10.993919,
+      "read": 0.488072,
+      "transfer": 10.505846
+    },
+    {
+      "input": "voron #1",
+      "value": 18.6013,
+      "read": 6.507921,
+      "transfer": 12.093379
+    },
+    {
+      "input": "eixoy #2",
+      "value": 9.085699,
+      "read": 1.12855,
+      "transfer": 7.957149
+    },
+    {
+      "input": "voron #2",
+      "value": 18.169276,
+      "read": 6.448594,
+      "transfer": 11.720682
+    }
+  ],
+  "per_input": {
+    "eixoy": 9.994370358575923,
+    "voron": 18.384018974609447
+  },
+  "verdict": "The no-copy reader restored Voron peak RSS to 1.89 GiB, from 2.27 GiB in experiment 52.",
+  "reflection": "Both outputs matched. An unrelated FreeCAD build overlapped this batch, so the elapsed times are not used to estimate throughput. The no-copy reader was carried into experiment 56.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.7500485963302645,
+        "transfer_s": 6.818660769379864,
+        "primary_metric": 7.569396494327405,
+        "peak_rss_kib": 196027.92099086294
+      },
+      "voron": {
+        "read_s": 10.080221599818032,
+        "transfer_s": 13.42371348932746,
+        "primary_metric": 23.563431867785642,
+        "peak_rss_kib": 1960908.101369363
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.7421682124693835,
+        "transfer_s": 9.143116645490968,
+        "primary_metric": 9.994370358575921,
+        "peak_rss_kib": 204043.17566632802
+      },
+      "voron": {
+        "read_s": 6.478189586070633,
+        "transfer_s": 11.905572206512293,
+        "primary_metric": 18.384018974609443,
+        "peak_rss_kib": 1975091.0494050647
+      }
+    }
+  }
+}

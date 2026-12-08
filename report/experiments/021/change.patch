@@ -1,0 +1,24 @@
+commit 7b46ede77ff7c329a1fff4a57c975398f90cc5a8
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 11:07:37 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 11:07:37 2026 -0500
+
+    Measure the final same-parameter sweep
+    
+    Keep face-local healing and measure what the final edge sweep costs
+    and changes. This bypass is diagnostic only.
+
+diff --git a/src/ModelingAlgorithms/TKShHealing/ShapeFix/ShapeFix_Shape.cxx b/src/ModelingAlgorithms/TKShHealing/ShapeFix/ShapeFix_Shape.cxx
+index e8866672bd..a399ae0cb6 100644
+--- a/src/ModelingAlgorithms/TKShHealing/ShapeFix/ShapeFix_Shape.cxx
++++ b/src/ModelingAlgorithms/TKShHealing/ShapeFix/ShapeFix_Shape.cxx
+@@ -267,7 +267,7 @@ bool ShapeFix_Shape::Perform(const Message_ProgressRange& theProgress)
+ 
+   if (NeedFix(myFixSameParameterMode))
+   {
+-    SameParameter(myResult, false, aPS.Next());
++    (void)aPS.Next();
+     if (!aPS.More())
+     {
+       return false; // aborted execution

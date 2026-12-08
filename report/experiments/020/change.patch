@@ -1,0 +1,28 @@
+commit 0b0436bbb1777f0d269a97c7507b8a5c96271d02
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 11:06:29 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 11:06:29 2026 -0500
+
+    Measure import without shape processing
+    
+    Remove healing only as a diagnostic to bound its possible savings.
+
+diff --git a/src/DataExchange/TKXSBase/XSAlgo/XSAlgo_ShapeProcessor.cxx b/src/DataExchange/TKXSBase/XSAlgo/XSAlgo_ShapeProcessor.cxx
+index cb672ae9c1..620c11896a 100644
+--- a/src/DataExchange/TKXSBase/XSAlgo/XSAlgo_ShapeProcessor.cxx
++++ b/src/DataExchange/TKXSBase/XSAlgo/XSAlgo_ShapeProcessor.cxx
+@@ -78,9 +78,10 @@ TopoDS_Shape XSAlgo_ShapeProcessor::ProcessShape(const TopoDS_Shape&
+     return theShape;
+   }
+ 
+-  initializeContext(theShape);
+-  return ShapeProcess::Perform(myContext, theOperations, theProgress) ? myContext->Result()
+-                                                                      : theShape;
++  (void)theOperations;
++  (void)theProgress;
++  myContext.Nullify();
++  return theShape;
+ }
+ 
+ //=============================================================================

@@ -1,0 +1,69 @@
+{
+  "exp": 73,
+  "title": "Borrow edge endpoints instead of copying point structs",
+  "commit": "2be4c0a",
+  "hypothesis": "Most cells have four endpoint winners, so buffer addresses and only copy edge-interior samples; preserve face arithmetic and order.",
+  "intuition": "Most cells have four endpoint winners, so buffer addresses and only copy edge-interior samples; preserve face arithmetic and order.",
+  "prediction": "Cut EixoY transfer by 4% or more with no Voron slowdown.",
+  "status": "discard",
+  "metric": 10.067838934622499,
+  "resource": 1.8831825256347656,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 5.804396,
+      "read": 0.427036,
+      "transfer": 5.37736
+    },
+    {
+      "input": "voron #1",
+      "value": 17.343402,
+      "read": 5.955426,
+      "transfer": 11.387976
+    },
+    {
+      "input": "eixoy #2",
+      "value": 5.821966,
+      "read": 0.422473,
+      "transfer": 5.399493
+    },
+    {
+      "input": "voron #2",
+      "value": 17.530086,
+      "read": 5.905193,
+      "transfer": 11.624893
+    }
+  ],
+  "per_input": {
+    "eixoy": 5.813174361958877,
+    "voron": 17.436494160024598
+  },
+  "verdict": "EixoY transfer improved from 5.47 to 5.39 s, below threshold. Voron total rose from 17.15 to 17.44 s.",
+  "reflection": "Pointer indirection offset the savings from copying fewer endpoint structs.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.42247323156858113,
+        "transfer_s": 5.469986007903311,
+        "primary_metric": 5.89253255438695
+      },
+      "voron": {
+        "read_s": 5.8119399843876565,
+        "transfer_s": 11.334406573429417,
+        "primary_metric": 17.14640864615591
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.4247483726019442,
+        "transfer_s": 5.388415136056242,
+        "primary_metric": 5.813174361958877
+      },
+      "voron": {
+        "read_s": 5.930256312101358,
+        "transfer_s": 11.50582471996545,
+        "primary_metric": 17.436494160024598
+      }
+    }
+  }
+}

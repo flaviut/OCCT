@@ -1,0 +1,105 @@
+{
+  "exp": 58,
+  "title": "Reduce Bison reductions in STEP argument lists",
+  "commit": "467ea88 + grammar prototype",
+  "hypothesis": "Flatten unarg into the left-recursive arglist to remove one reduction per argument; compare same-version Bison generators and then combine with the faster Flex lexer.",
+  "intuition": "Flatten unarg into the left-recursive arglist to remove one reduction per argument; compare same-version Bison generators and then combine with the faster Flex lexer.",
+  "prediction": "Save at least 5% of serial syntax parsing and produce a meaningful gain over the retained parallel reader.",
+  "status": "keep",
+  "metric": 10.996947422943302,
+  "resource": 1.87811279296875,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 6.882489,
+      "read": 0.440431,
+      "transfer": 6.442057
+    },
+    {
+      "input": "voron #1",
+      "value": 17.652848,
+      "read": 6.320079,
+      "transfer": 11.332768
+    },
+    {
+      "input": "eixoy #2",
+      "value": 6.841983,
+      "read": 0.426369,
+      "transfer": 6.415614
+    },
+    {
+      "input": "voron #2",
+      "value": 17.593259,
+      "read": 6.210988,
+      "transfer": 11.382271
+    }
+  ],
+  "per_input": {
+    "eixoy": 6.862206112882868,
+    "voron": 17.623028313874777
+  },
+  "verdict": "Flattening Bison reduced single-core Voron syntax parsing from 4.27 to 3.95 s atop the faster lexer. Combined, full serial read fell from 9.99 to 9.09 s; twelve-core import fell only from 17.72 to 17.62 s.",
+  "reflection": "Same-version Bison builds isolate the grammar change. The merged source passed geometry, XCAF, diagnostics and 958 focused tests (2 skipped). Retained alongside the Flex change for single-core reader performance.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.4476604546137619,
+        "transfer_s": 6.45176409434164,
+        "primary_metric": 6.899437133470382
+      },
+      "voron": {
+        "read_s": 6.422728797389315,
+        "transfer_s": 11.29600692689492,
+        "primary_metric": 17.719240699436305
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.43334296468155564,
+        "transfer_s": 6.428821904361483,
+        "primary_metric": 6.862206112882868
+      },
+      "voron": {
+        "read_s": 6.265296068666827,
+        "transfer_s": 11.35749252943307,
+        "primary_metric": 17.623028313874773
+      }
+    }
+  },
+  "patch": "0018-reduce-step-arguments-directly.patch",
+  "retained_commit": "149a16b7f9",
+  "merged_confirmation": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.454448943188341,
+        "transfer_s": 6.475124083292536,
+        "primary_metric": 6.929574510552145,
+        "peak_rss_kib": 203383.83381183472,
+        "serial_read_s": 0.6645861707860012
+      },
+      "voron": {
+        "read_s": 6.301188050894133,
+        "transfer_s": 11.630723845936501,
+        "primary_metric": 17.935789172489233,
+        "peak_rss_kib": 1954744.4945997419,
+        "serial_read_s": 10.636854049952928
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.45481812778736075,
+        "transfer_s": 6.60188720076396,
+        "primary_metric": 7.056733857639099,
+        "peak_rss_kib": 199030.6553272636,
+        "serial_read_s": 0.5936935734316147
+      },
+      "voron": {
+        "read_s": 6.261918076867502,
+        "transfer_s": 11.324654527439105,
+        "primary_metric": 17.586999987742225,
+        "peak_rss_kib": 1954321.028617356,
+        "serial_read_s": 9.606338850571534
+      }
+    }
+  }
+}

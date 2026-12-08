@@ -1,0 +1,69 @@
+{
+  "exp": 67,
+  "title": "Append consecutive parameters without sparse assignment",
+  "commit": "701a002",
+  "hypothesis": "Use the dynamic array append path for the next parameter and return the assigned slot directly for sparse indices.",
+  "intuition": "Use the dynamic array append path for the next parameter and return the assigned slot directly for sparse indices.",
+  "prediction": "Reduce Voron read by at least 2% while matching all STEP diagnostics.",
+  "status": "discard",
+  "metric": 10.681488897158994,
+  "resource": 1.8846359252929688,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 6.766623,
+      "read": 0.431604,
+      "transfer": 6.335019
+    },
+    {
+      "input": "voron #1",
+      "value": 17.078517,
+      "read": 5.774946,
+      "transfer": 11.303571
+    },
+    {
+      "input": "eixoy #2",
+      "value": 6.60085,
+      "read": 0.441057,
+      "transfer": 6.159793
+    },
+    {
+      "input": "voron #2",
+      "value": 17.064956,
+      "read": 5.854054,
+      "transfer": 11.210902
+    }
+  ],
+  "per_input": {
+    "eixoy": 6.683222533295595,
+    "voron": 17.071735153470843
+  },
+  "verdict": "Voron read 5.91 to 5.81 s and total 17.22 to 17.07 s; EixoY total unchanged.",
+  "reflection": "The sequential append path saved less than 2% reader time. Remove it before the final comparison.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.45131558964875124,
+        "transfer_s": 6.207338898134933,
+        "primary_metric": 6.6587110079142935
+      },
+      "voron": {
+        "read_s": 5.907421298004063,
+        "transfer_s": 11.311095671029575,
+        "primary_metric": 17.21854923205628
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.4363048996149367,
+        "transfer_s": 6.2467916317952366,
+        "primary_metric": 6.683222533295595
+      },
+      "voron": {
+        "read_s": 5.8143654624631225,
+        "transfer_s": 11.257141143782555,
+        "primary_metric": 17.071735153470843
+      }
+    }
+  }
+}

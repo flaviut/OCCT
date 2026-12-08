@@ -1,0 +1,44 @@
+{
+  "exp": 8,
+  "title": "Bound and invalidate the span index",
+  "commit": "0982ccb",
+  "hypothesis": "Cap indexed spans and invalidate them whenever the spline changes.",
+  "intuition": "Cap indexed spans and invalidate them whenever the spline changes.",
+  "prediction": "Retain the load-time gain without keeping unbounded or stale coefficients.",
+  "status": "keep",
+  "metric": 32.87547459017083,
+  "resource": 1.7258644104003906,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 11.383205,
+      "read": 0.666964,
+      "transfer": 10.716241
+    },
+    {
+      "input": "voron #1",
+      "value": 96.275222,
+      "read": 9.754491,
+      "transfer": 86.520731
+    },
+    {
+      "input": "eixoy #2",
+      "value": 11.153566,
+      "read": 0.661979,
+      "transfer": 10.491587
+    },
+    {
+      "input": "voron #2",
+      "value": 95.564215,
+      "read": 9.647487,
+      "transfer": 85.916729
+    }
+  ],
+  "per_input": {
+    "eixoy": 11.267800506710703,
+    "voron": 95.91905970338078
+  },
+  "verdict": "The bounded cache preserves the speedup: EixoY about 22% faster than initial baseline, Voron unchanged in practice.",
+  "reflection": "The cap preserves enough spatial locality while controlling memory; both outputs remain identical.",
+  "patch": "patches/0002-bound-and-invalidate-spline-spans.patch"
+}

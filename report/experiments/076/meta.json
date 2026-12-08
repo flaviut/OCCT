@@ -1,0 +1,70 @@
+{
+  "exp": 76,
+  "title": "Parallelize exact native spline projection rows",
+  "commit": "62a0a02",
+  "hypothesis": "Once node distances are available, native B-spline face-grid rows are independent. Evaluate chunks with private adaptors, leaving root solving ordered.",
+  "intuition": "Once node distances are available, native B-spline face-grid rows are independent. Evaluate chunks with private adaptors, leaving root solving ordered.",
+  "prediction": "Save at least 0.7 s in EixoY transfer without changing either output or materially slowing Voron.",
+  "status": "keep",
+  "metric": 9.595615273396897,
+  "resource": 1.8823928833007812,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 5.582827,
+      "read": 0.474125,
+      "transfer": 5.108702
+    },
+    {
+      "input": "voron #1",
+      "value": 17.424924,
+      "read": 5.946574,
+      "transfer": 11.47835
+    },
+    {
+      "input": "eixoy #2",
+      "value": 4.854046,
+      "read": 0.483166,
+      "transfer": 4.37088
+    },
+    {
+      "input": "voron #2",
+      "value": 17.954047,
+      "read": 6.175191,
+      "transfer": 11.778855
+    }
+  ],
+  "per_input": {
+    "eixoy": 5.205698710840073,
+    "voron": 17.68750701674569
+  },
+  "verdict": "EixoY transfer fell 5.60 \u2192 4.73 s and total fell 6.03 \u2192 5.21 s on twelve physical cores. Voron total rose 17.56 \u2192 17.69 s (+0.7%), within the variation across three batches.",
+  "reflection": "Private caches and row buffers preserve the grid and ordered extrema. Geometry, topology, XCAF, tolerances, reader diagnostics, cancellation and single-worker fallback match. Final focused tests: 958 passed, 2 skipped.",
+  "patch": "0023-parallelize-spline-projection-rows.patch",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.435568755243073,
+        "transfer_s": 5.596612090946896,
+        "primary_metric": 6.03218160497419
+      },
+      "voron": {
+        "read_s": 5.970885613048704,
+        "transfer_s": 11.59303918082549,
+        "primary_metric": 17.564141941132622
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.47862415291123783,
+        "transfer_s": 4.725412510856591,
+        "primary_metric": 5.205698710840073
+      },
+      "voron": {
+        "read_s": 6.059804472558005,
+        "transfer_s": 11.627631757552779,
+        "primary_metric": 17.68750701674569
+      }
+    }
+  }
+}

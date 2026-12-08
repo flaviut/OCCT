@@ -1,0 +1,43 @@
+{
+  "exp": 6,
+  "title": "Remove unused grid evaluations",
+  "commit": "47699d0",
+  "hypothesis": "Construct only the UV seed for projected points in the interior of grid cells.",
+  "intuition": "Construct only the UV seed for projected points in the interior of grid cells.",
+  "prediction": "Preserve every root seed and reduce EixoY load by 5-12% by avoiding unused spline values and coefficient rebuilds.",
+  "status": "discard",
+  "metric": 37.784476165903364,
+  "resource": 1.7260055541992188,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 14.541666,
+      "read": 0.78572,
+      "transfer": 13.755946
+    },
+    {
+      "input": "voron #1",
+      "value": 101.09185,
+      "read": 10.453715,
+      "transfer": 90.638135
+    },
+    {
+      "input": "eixoy #2",
+      "value": 14.157442,
+      "read": 0.75,
+      "transfer": 13.407443
+    },
+    {
+      "input": "voron #2",
+      "value": 97.935134,
+      "read": 10.026979,
+      "transfer": 87.908155
+    }
+  ],
+  "per_input": {
+    "eixoy": 14.348267943496593,
+    "voron": 99.50097424677762
+  },
+  "verdict": "Both loads were slower despite byte-identical geometry and labels.",
+  "reflection": "The grid interior evaluation was cheap or infrequent on these two inputs; cheaper seeds did not speed up transfer."
+}

@@ -1,0 +1,69 @@
+{
+  "exp": 64,
+  "title": "Reuse exclusively owned checks during model loading",
+  "commit": "b4764fb",
+  "hypothesis": "Reuse the scratch check when no report or reader retained it, instead of allocating for each recognized and loaded entity.",
+  "intuition": "Reuse the scratch check when no report or reader retained it, instead of allocating for each recognized and loaded entity.",
+  "prediction": "Reduce Voron reader time by at least 2% while preserving complete diagnostics.",
+  "status": "discard",
+  "metric": 11.30216461249659,
+  "resource": 1.8870315551757812,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 7.71665,
+      "read": 0.523323,
+      "transfer": 7.193327
+    },
+    {
+      "input": "voron #1",
+      "value": 17.290167,
+      "read": 5.680708,
+      "transfer": 11.609459
+    },
+    {
+      "input": "eixoy #2",
+      "value": 7.2183,
+      "read": 0.505238,
+      "transfer": 6.713062
+    },
+    {
+      "input": "voron #2",
+      "value": 16.942738,
+      "read": 5.653696,
+      "transfer": 11.289041
+    }
+  ],
+  "per_input": {
+    "eixoy": 7.4633166015518855,
+    "voron": 17.1155709649794
+  },
+  "verdict": "Voron reader stayed flat (5.63 to 5.67 s); EixoY reader regressed (0.45 to 0.51 s).",
+  "reflection": "Check allocation reuse did not justify the extra reference handling. The paired run passed shape and XCAF comparison.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.451530230067711,
+        "transfer_s": 6.7612717048407385,
+        "primary_metric": 7.2128141761005455
+      },
+      "voron": {
+        "read_s": 5.634477197255394,
+        "transfer_s": 11.733663511179705,
+        "primary_metric": 17.36883579348872
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.5142009975427897,
+        "transfer_s": 6.949046707086808,
+        "primary_metric": 7.4633166015518855
+      },
+      "voron": {
+        "read_s": 5.66718590631788,
+        "transfer_s": 11.448129045342693,
+        "primary_metric": 17.1155709649794
+      }
+    }
+  }
+}

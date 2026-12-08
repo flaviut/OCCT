@@ -1,0 +1,70 @@
+{
+  "exp": 78,
+  "title": "Overlap transfer without a job window",
+  "commit": "d353418",
+  "hypothesis": "The 192-job window starved workers behind early slow solids. Run the demand-ordered queue to completion while keeping all binder publication on the caller.",
+  "intuition": "The 192-job window starved workers behind early slow solids. Run the demand-ordered queue to completion while keeping all binder publication on the caller.",
+  "prediction": "Save at least 0.75 s Voron transfer on twelve physical cores, with matching geometry, XCAF, transfer diagnostics and cancellation.",
+  "status": "keep",
+  "metric": 8.99481000830825,
+  "resource": 1.8511924743652344,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 5.066381,
+      "read": 0.486616,
+      "transfer": 4.579765
+    },
+    {
+      "input": "voron #1",
+      "value": 15.657418,
+      "read": 6.064916,
+      "transfer": 9.592502
+    },
+    {
+      "input": "eixoy #2",
+      "value": 5.26271,
+      "read": 0.430992,
+      "transfer": 4.831718
+    },
+    {
+      "input": "voron #2",
+      "value": 15.679801,
+      "read": 6.054381,
+      "transfer": 9.62542
+    }
+  ],
+  "per_input": {
+    "eixoy": 5.163612490544773,
+    "voron": 15.668605503165173
+  },
+  "verdict": "Voron total fell 18.10 \u2192 15.67 s (13.4%) and transfer fell 12.09 \u2192 9.61 s. EixoY total was 5.16 s.",
+  "reflection": "The unthrottled queue keeps workers occupied and publishes binders in traversal order. Geometry, XCAF, tolerance, reader and transfer diagnostics matched; cancellation and one-worker fallback passed.",
+  "patch": "0024-overlap-step-solid-preparation.patch",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.497053820651245,
+        "transfer_s": 4.83539822339174,
+        "primary_metric": 5.332558784992435
+      },
+      "voron": {
+        "read_s": 6.009287642822233,
+        "transfer_s": 12.087543823581365,
+        "primary_metric": 18.097146001807907
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.4579602636386699,
+        "transfer_s": 4.70405495145093,
+        "primary_metric": 5.163612490544773
+      },
+      "voron": {
+        "read_s": 6.059646210546949,
+        "transfer_s": 9.608946903841234,
+        "primary_metric": 15.668605503165173
+      }
+    }
+  }
+}

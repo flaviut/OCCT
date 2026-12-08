@@ -1,0 +1,24 @@
+commit 3fa881c357cab52bda23a3c04150456aefc87943
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 17:34:26 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 17:34:26 2026 -0500
+
+    Borrow STEP references during type checks
+    
+    The reader owns its bound entities. Borrow a reference while checking
+    the entity type and copy only when assigning the output.
+
+diff --git a/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.cxx b/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.cxx
+index 8f16dbc316..61be321063 100644
+--- a/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.cxx
++++ b/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.cxx
+@@ -1580,7 +1580,7 @@ bool StepData_StepReaderData::ReadEntity(const int                         num,
+     {
+       if (nent > 0)
+       {
+-        occ::handle<Standard_Transient> entent = BoundEntity(nent);
++        const auto& entent = BoundEntity(nent);
+         if (entent.IsNull() || !entent->IsKind(atype))
+         {
+           errmess = "Parameter n0.%d (%s) : Entity has illegal type";

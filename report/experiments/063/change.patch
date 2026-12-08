@@ -1,0 +1,94 @@
+commit eff02210b000ed0a5d99764ddfeca4ad0a095136
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 15:06:23 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 15:06:23 2026 -0500
+
+    Look up STEP type names before copying
+    
+    Use a string view to find repeated record types. Allocate the owned
+    name only on the first occurrence of each type.
+
+diff --git a/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.cxx b/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.cxx
+index 8f16dbc316..4417a0ed22 100644
+--- a/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.cxx
++++ b/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.cxx
+@@ -375,6 +375,22 @@ StepData_StepReaderData::StepData_StepReaderData(const int                 nbhea
+ 
+ //=================================================================================================
+ 
++int StepData_StepReaderData::typeIndex(const char* theName)
++{
++  const std::string_view aName(theName);
++  if (const int* anIndex = myTypeIndices.Seek(aName))
++  {
++    return *anIndex;
++  }
++
++  const int anIndex = thenametypes.Add(TCollection_AsciiString(aName));
++  // Keep the view into the owned name, not the parser's temporary text arena.
++  myTypeIndices.Bind(thenametypes.FindKey(anIndex).ToCString(), anIndex);
++  return anIndex;
++}
++
++//=================================================================================================
++
+ void StepData_StepReaderData::SetRecord(const int         num,
+                                         const char* const ident,
+                                         const char* const type,
+@@ -387,7 +403,7 @@ void StepData_StepReaderData::SetRecord(const int         num,
+     thenbents++; // total number of proper file terms
+   }
+ 
+-  thetypes.ChangeValue(num) = thenametypes.Add(TCollection_AsciiString(type));
++  thetypes.ChangeValue(num) = typeIndex(type);
+ 
+   if (ident[0] == '$')
+   {
+diff --git a/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.hxx b/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.hxx
+index fefe052ad7..bd451408ab 100644
+--- a/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.hxx
++++ b/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.hxx
+@@ -30,6 +30,10 @@
+ #include <Interface_ParamType.hxx>
+ #include <NCollection_Sequence.hxx>
+ #include <StepData_Logical.hxx>
++
++#include <functional>
++#include <string_view>
++
+ class Interface_Check;
+ class TCollection_AsciiString;
+ class StepData_PDescr;
+@@ -453,6 +457,21 @@ private:
+   //! If found, returns its EntityNumber, else returns Zero.
+   Standard_EXPORT int FindEntityNumber(const int num, const int id) const;
+ 
++  struct TypeNameHash
++  {
++    size_t operator()(std::string_view theName) const noexcept
++    {
++      return std::hash<std::string_view>{}(theName);
++    }
++
++    bool operator()(std::string_view theLeft, std::string_view theRight) const noexcept
++    {
++      return theLeft == theRight;
++    }
++  };
++
++  int typeIndex(const char* theName);
++
+   //! Prepare string to use in OCCT exchange structure.
+   //! If code page is Resource_FormatType_NoConversion,
+   //! clean only special characters without conversion;
+@@ -464,7 +483,8 @@ private:
+   NCollection_Array1<int>                         theidents;
+   NCollection_Array1<int>                         thetypes;
+   NCollection_IndexedMap<TCollection_AsciiString> thenametypes;
+-  NCollection_DataMap<int, int>                   themults;
++  NCollection_DataMap<std::string_view, int, TypeNameHash> myTypeIndices;
++  NCollection_DataMap<int, int>                            themults;
+   int                                             thenbents;
+   int                                             thelastn;
+   int                                             thenbhead;

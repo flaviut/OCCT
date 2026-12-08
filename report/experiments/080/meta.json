@@ -1,0 +1,71 @@
+{
+  "exp": 80,
+  "title": "Traverse minimum projection candidates by row",
+  "commit": "07fbda2",
+  "hypothesis": "Minimum seed selection walks about 150 million cells in EixoY. Replace repeated checked 2D access with the two contiguous rows it already uses.",
+  "intuition": "Minimum seed selection walks about 150 million cells in EixoY. Replace repeated checked 2D access with the two contiguous rows it already uses.",
+  "prediction": "Save at least 0.15 s EixoY transfer with exact ordered extrema and matching Voron output.",
+  "status": "keep",
+  "metric": 8.838793076240824,
+  "resource": 1.8402442932128906,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 5.341822,
+      "read": 0.43903,
+      "transfer": 4.902792
+    },
+    {
+      "input": "voron #1",
+      "value": 15.597881,
+      "read": 6.078066,
+      "transfer": 9.519815
+    },
+    {
+      "input": "eixoy #2",
+      "value": 4.744033,
+      "read": 0.447119,
+      "transfer": 4.296914
+    },
+    {
+      "input": "voron #2",
+      "value": 15.440777,
+      "read": 5.985445,
+      "transfer": 9.455331
+    }
+  ],
+  "per_input": {
+    "eixoy": 5.034061963079715,
+    "voron": 15.519130200933848
+  },
+  "verdict": "EixoY transfer fell 4.86 \u2192 4.59 s and Voron transfer was flat at 9.52 \u2192 9.49 s. Ordered extrema and both import outputs match.",
+  "reflection": "The final comparison excludes the discarded dispatcher change from both stacks. Replacing checked access did not change evaluation or solver order.",
+  "patch": "0025-traverse-projection-candidates-by-row.patch",
+  "tested_tree": "49775273c0",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.4399121416987715,
+        "transfer_s": 4.858080355923315,
+        "primary_metric": 5.300506311885309
+      },
+      "voron": {
+        "read_s": 5.9546231279185085,
+        "transfer_s": 9.520110297753696,
+        "primary_metric": 15.474735527124723
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.4430560399881712,
+        "transfer_s": 4.589866619400611,
+        "primary_metric": 5.034061963079715
+      },
+      "voron": {
+        "read_s": 6.031577716432905,
+        "transfer_s": 9.487518215200694,
+        "primary_metric": 15.519130200933848
+      }
+    }
+  }
+}

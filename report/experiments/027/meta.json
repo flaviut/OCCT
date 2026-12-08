@@ -1,0 +1,65 @@
+{
+  "exp": 27,
+  "title": "Use direct addressing for compact STEP IDs",
+  "commit": "fa98f1b",
+  "hypothesis": "Resolve common compact IDs without allocating and traversing a node per identifier.",
+  "intuition": "Resolve common compact IDs without allocating and traversing a node per identifier.",
+  "prediction": "Shorten Voron reader time by at least 7% with equivalent model and output.",
+  "status": "discard",
+  "metric": 33.74618038640665,
+  "resource": 1.7256011962890625,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 14.325322,
+      "read": 0.788701,
+      "transfer": 13.536622
+    },
+    {
+      "input": "voron #1",
+      "value": 79.931233,
+      "read": 12.614346,
+      "transfer": 67.316888
+    },
+    {
+      "input": "eixoy #2",
+      "value": 14.153698,
+      "read": 0.77135,
+      "transfer": 13.382347
+    },
+    {
+      "input": "voron #2",
+      "value": 80.02168,
+      "read": 12.515627,
+      "transfer": 67.506054
+    }
+  ],
+  "per_input": {
+    "eixoy": 14.23925143189613,
+    "voron": 79.97644371395518
+  },
+  "verdict": "Voron read improved 1.4%; total was flat. EixoY read improved by ~4%, but total was flat.",
+  "reflection": "Reference resolution is not large enough to justify the two-path implementation for these inputs.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.8113911428854766,
+        "primary_metric": 14.1757036457954
+      },
+      "voron": {
+        "read_s": 12.749648425153143,
+        "primary_metric": 79.75495819092446
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.7799772537388511,
+        "primary_metric": 14.23925143189613
+      },
+      "voron": {
+        "read_s": 12.564889549253586,
+        "primary_metric": 79.97644371395518
+      }
+    }
+  }
+}

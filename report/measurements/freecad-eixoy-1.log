@@ -1,0 +1,14 @@
+version: ['27', '1', '0', 'Dev Build', 'Dev Build', 'Dev Build'] module: /home/user/dev/FreeCAD/build/relWithDebInfo/occt-8_0/Mod/Import/Import.so
+OCCT: /nix/store/277cnjsgl2s8mc4nvfgzkwx9q9n84csj-opencascade-occt-8.0.1/lib/libTKXCAF.so.8.0.1
+insert=8.7055s objects=305 color_lists=152
+main_thread_search_calls=13501 search=0.118477s
+recompute=0.0018s
+FreeCAD 27.1.0, Libs: 27.1.0devRDev Build
+(C) 2001-1979 FreeCAD contributors
+FreeCAD is free and open-source software licensed under the terms of LGPL2+ license.
+
+OCCT(trace):       ...    Step File Reading : '/tmp/occt-eixoy.N4mtXf/EixoY.STEP'      ...    STEP File   Read    ...
+      ... Step File loaded  ...
+   340653 records (entities,sub-lists,scopes), 1053834 parameters      ... Parameters prepared ...
+      ...   Objects analysed  ...
+  STEP Loading done : 187447 Entities

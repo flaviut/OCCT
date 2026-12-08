@@ -1,0 +1,69 @@
+{
+  "exp": 87,
+  "title": "Reuse root solver storage within a chunk",
+  "commit": "2858e64",
+  "hypothesis": "Each native spline seed allocates and initializes independent math_FunctionSetRoot scratch despite identical dimensions, bounds and tolerances.",
+  "intuition": "Each native spline seed allocates and initializes independent math_FunctionSetRoot scratch despite identical dimensions, bounds and tolerances.",
+  "prediction": "Save at least 0.08 s EixoY transfer and preserve the exact ordered extrema.",
+  "status": "discard",
+  "metric": 7.9737735840388835,
+  "resource": 1.8388099670410156,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 4.098575,
+      "read": 0.468211,
+      "transfer": 3.630364
+    },
+    {
+      "input": "voron #1",
+      "value": 15.68571,
+      "read": 6.048015,
+      "transfer": 9.637695
+    },
+    {
+      "input": "eixoy #2",
+      "value": 4.006751,
+      "read": 0.443992,
+      "transfer": 3.562759
+    },
+    {
+      "input": "voron #2",
+      "value": 15.69373,
+      "read": 6.088461,
+      "transfer": 9.605269
+    }
+  ],
+  "per_input": {
+    "eixoy": 4.052402926638095,
+    "voron": 15.689719487559362
+  },
+  "verdict": "EixoY transfer fell 3.67 \u2192 3.60 s, short of the 0.08 s gate. Voron transfer was flat. Ordered extrema and both imports matched.",
+  "reflection": "Solver construction is a small part of the post-parallel critical path. Preserve isolated solver state per seed.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.4365154729708902,
+        "transfer_s": 3.6649648477782155,
+        "primary_metric": 4.101721234996839
+      },
+      "voron": {
+        "read_s": 5.985074370729239,
+        "transfer_s": 9.629712438805948,
+        "primary_metric": 15.61535860596682
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.4559407179798707,
+        "transfer_s": 3.596402649075323,
+        "primary_metric": 4.052402926638095
+      },
+      "voron": {
+        "read_s": 6.068204302338131,
+        "transfer_s": 9.621468339861385,
+        "primary_metric": 15.689719487559362
+      }
+    }
+  }
+}

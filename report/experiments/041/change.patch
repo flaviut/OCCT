@@ -1,0 +1,106 @@
+commit 726bb774569a7ff5de5182fc8665a9efe23f7339
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 12:58:04 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 12:58:04 2026 -0500
+
+    Reuse STEP record type lookup by address
+    
+    Intern repeated type names in the parser so record conversion can
+    avoid allocating an ASCII string for each occurrence.
+
+diff --git a/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.cxx b/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.cxx
+index 8f16dbc316..4fcfb1638a 100644
+--- a/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.cxx
++++ b/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.cxx
+@@ -387,7 +387,12 @@ void StepData_StepReaderData::SetRecord(const int         num,
+     thenbents++; // total number of proper file terms
+   }
+ 
+-  thetypes.ChangeValue(num) = thenametypes.Add(TCollection_AsciiString(type));
++  int& aTypeIndex = myLastTypeAtAddress.TryBound(type, 0);
++  if (aTypeIndex == 0 || strcmp(type, thenametypes.FindKey(aTypeIndex).ToCString()) != 0)
++  {
++    aTypeIndex = thenametypes.Add(TCollection_AsciiString(type));
++  }
++  thetypes.ChangeValue(num) = aTypeIndex;
+ 
+   if (ident[0] == '$')
+   {
+diff --git a/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.hxx b/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.hxx
+index fefe052ad7..7e2543db79 100644
+--- a/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.hxx
++++ b/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.hxx
+@@ -464,6 +464,7 @@ private:
+   NCollection_Array1<int>                         theidents;
+   NCollection_Array1<int>                         thetypes;
+   NCollection_IndexedMap<TCollection_AsciiString> thenametypes;
++  NCollection_DataMap<const char*, int> myLastTypeAtAddress;
+   NCollection_DataMap<int, int>                   themults;
+   int                                             thenbents;
+   int                                             thelastn;
+diff --git a/src/DataExchange/TKDESTEP/StepFile/StepFile_ReadData.cxx b/src/DataExchange/TKDESTEP/StepFile/StepFile_ReadData.cxx
+index a147371e67..5c5516d490 100644
+--- a/src/DataExchange/TKDESTEP/StepFile/StepFile_ReadData.cxx
++++ b/src/DataExchange/TKDESTEP/StepFile/StepFile_ReadData.cxx
+@@ -219,7 +219,7 @@ void StepFile_ReadData::RecordType()
+     myCurRec->myFirst = nullptr;
+     myCurRec->myLast  = nullptr;
+   }
+-  GetResultText(&myCurRec->myType);
++  myCurRec->myType = internType(myResText);
+   myYaRec = myNumSub = 0;
+ }
+ 
+@@ -396,6 +396,7 @@ void StepFile_ReadData::ClearRecorder(const int theMode)
+   if (theMode & 2)
+   {
+     myResText = nullptr;
++    myTypes.Clear();
+     myTextAlloc.Reset(true);
+   }
+ }
+@@ -445,7 +446,12 @@ bool StepFile_ReadData::GetRecordDescription(const char** theIdent,
+ 
+ void StepFile_ReadData::RecordTypeText()
+ {
+-  GetResultText(&myCurrType);
++  myCurrType = internType(myResText);
++}
++
++const char* StepFile_ReadData::internType(const char* theType)
++{
++  return myTypes.TryBound(std::string_view(theType), theType);
+ }
+ 
+ //=================================================================================================
+diff --git a/src/DataExchange/TKDESTEP/StepFile/StepFile_ReadData.hxx b/src/DataExchange/TKDESTEP/StepFile/StepFile_ReadData.hxx
+index 6042f0be52..a0e0908022 100644
+--- a/src/DataExchange/TKDESTEP/StepFile/StepFile_ReadData.hxx
++++ b/src/DataExchange/TKDESTEP/StepFile/StepFile_ReadData.hxx
+@@ -20,6 +20,8 @@
+ #include <Standard_Handle.hxx>
+ #include <Standard_DefineAlloc.hxx>
+ #include <NCollection_IncAllocator.hxx>
++#include <NCollection_DataMap.hxx>
++#include <string_view>
+ 
+ #include <Interface_ParamType.hxx>
+ 
+@@ -215,6 +217,8 @@ public:
+   const char* GetLastError() const;
+ 
+ private:
++  const char* internType(const char* theType);
++
+   //! Prepare text to analyze
+   const char* RecordNewText(const char* theText);
+ 
+@@ -232,6 +236,7 @@ private:
+   void PrintRecord(Record* theRecord);
+ 
+ private:
++  NCollection_DataMap<std::string_view, const char*> myTypes;
+   NCollection_IncAllocator myTextAlloc;  //!< Allocator for store text
+   NCollection_IncAllocator myOtherAlloc; //!< Allocator for internal tools
+   int                      myModePrint;  //!< Control print output (for call from yacc)

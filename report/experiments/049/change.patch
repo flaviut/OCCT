@@ -1,0 +1,134 @@
+commit 0d158dd99cf27511f442dba551479e42ca848870
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 13:26:50 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 13:26:50 2026 -0500
+
+    Drop marginal STEP edge check variants
+    
+    Keep the original semantic checks. The guarded variant does not
+    save enough reader time to justify the branch.
+
+diff --git a/src/DataExchange/TKDESTEP/RWStepShape/RWStepShape_RWEdgeCurve.cxx b/src/DataExchange/TKDESTEP/RWStepShape/RWStepShape_RWEdgeCurve.cxx
+index aa961471be..6428f26378 100644
+--- a/src/DataExchange/TKDESTEP/RWStepShape/RWStepShape_RWEdgeCurve.cxx
++++ b/src/DataExchange/TKDESTEP/RWStepShape/RWStepShape_RWEdgeCurve.cxx
+@@ -23,8 +23,6 @@
+ #include "RWStepShape_RWEdgeCurve.pxx"
+ 
+ #include <Interface_EntityIterator.hxx>
+-#include <Interface_Graph.hxx>
+-#include <Interface_InterfaceModel.hxx>
+ #include <Interface_ShareTool.hxx>
+ #include <Precision.hxx>
+ #include <StepData_StepReaderData.hxx>
+@@ -50,32 +48,11 @@ template <typename StepShapeType>
+ occ::handle<StepShapeType> GetSharing(const occ::handle<Standard_Transient>& theStepEntity,
+                                       const Interface_ShareTool&             theShareTool)
+ {
+-  for (auto anIter = theShareTool.Sharings(theStepEntity); anIter.More(); anIter.Next())
+-  {
+-    if (auto aResult = occ::down_cast<StepShapeType>(anIter.Value()))
+-    {
+-      return aResult;
+-    }
+-  }
+-  return {};
+-}
+-
+-// Report entities can replace the content used by the forward graph.
+-bool hasForwardRef(const occ::handle<Standard_Transient>& theEntity,
+-                   const Interface_ShareTool& theShareTool,
+-                   bool theHasDirectRef)
+-{
+-  const Interface_Graph& aGraph = theShareTool.Graph();
+-  const int aNumber = aGraph.EntityNumber(theEntity);
+-  if (aNumber == 0)
+-  {
+-    return false;
+-  }
+-  if (aGraph.Model()->IsRedefinedContent(aNumber))
+-  {
+-    return theShareTool.IsShared(theEntity);
+-  }
+-  return theHasDirectRef;
++  Interface_EntityIterator aSharedEntitiesIt = theShareTool.Sharings(theStepEntity);
++  aSharedEntitiesIt.SelectType(STANDARD_TYPE(StepShapeType), true);
++  return aSharedEntitiesIt.NbEntities() == 0
++           ? occ::handle<StepShapeType>{}
++           : occ::down_cast<StepShapeType>(aSharedEntitiesIt.Value());
+ }
+ 
+ // ================================================================
+@@ -87,14 +64,14 @@ bool hasForwardRef(const occ::handle<Standard_Transient>& theEntity,
+ bool GetFaceBoundOrientation(const occ::handle<StepShape_OrientedEdge>& theOrientedEdge,
+                              const Interface_ShareTool&                 theShareTool)
+ {
+-  if (!hasForwardRef(theOrientedEdge, theShareTool, !theOrientedEdge->EdgeElement().IsNull()))
++  if (!theShareTool.IsShared(theOrientedEdge))
+   {
+     return true;
+   }
+ 
+   const occ::handle<StepShape_EdgeLoop> anEdgeLoop =
+     GetSharing<StepShape_EdgeLoop>(theOrientedEdge, theShareTool);
+-  if (anEdgeLoop.IsNull() || !theShareTool.IsShared(anEdgeLoop))
++  if (!theShareTool.IsShared(anEdgeLoop))
+   {
+     return true;
+   }
+@@ -242,43 +219,29 @@ void RWStepShape_RWEdgeCurve::Check(const occ::handle<StepShape_EdgeCurve>& theE
+       "Two instances of Vertex have equal (within uncertainty) coordinates");
+   }
+ 
+-  const bool hasDirectRef = !theEdgeCurve->EdgeStart().IsNull() || !theEdgeCurve->EdgeEnd().IsNull()
+-                            || !theEdgeCurve->EdgeGeometry().IsNull();
+-  if (!hasForwardRef(theEdgeCurve, theShareTool, hasDirectRef))
++  if (!theShareTool.IsShared(theEdgeCurve))
+   {
+     theMessageTool->AddFail("ERROR: EdgeCurve not referenced");
+     return;
+   }
+ 
+   // 2- Two-Manifold Topology
+-  occ::handle<StepShape_OrientedEdge> anOrientedEdge1, anOrientedEdge2;
+-  for (auto anIter = theShareTool.Sharings(theEdgeCurve); anIter.More(); anIter.Next())
+-  {
+-    auto anEdge = occ::down_cast<StepShape_OrientedEdge>(anIter.Value());
+-    if (anEdge.IsNull())
+-    {
+-      continue;
+-    }
+-    if (anOrientedEdge1.IsNull())
+-    {
+-      anOrientedEdge1 = std::move(anEdge);
+-    }
+-    else if (anOrientedEdge2.IsNull())
+-    {
+-      anOrientedEdge2 = std::move(anEdge);
+-    }
+-    else
+-    {
+-      return;
+-    }
+-  }
+-  if (anOrientedEdge2.IsNull())
++  Interface_EntityIterator aSharedEntitiesIt = theShareTool.Sharings(theEdgeCurve);
++  aSharedEntitiesIt.SelectType(STANDARD_TYPE(StepShape_OrientedEdge), true);
++  if (aSharedEntitiesIt.NbEntities() != 2)
+   {
+     return;
+   }
++
++  const occ::handle<StepShape_OrientedEdge> anOrientedEdge1 =
++    occ::down_cast<StepShape_OrientedEdge>(aSharedEntitiesIt.Value());
+   const bool aFaceBoundOrientation1 = GetFaceBoundOrientation(anOrientedEdge1, theShareTool);
+   const bool anIsCumulated1         = aFaceBoundOrientation1 != anOrientedEdge1->Orientation();
+ 
++  aSharedEntitiesIt.Next();
++
++  const occ::handle<StepShape_OrientedEdge> anOrientedEdge2 =
++    occ::down_cast<StepShape_OrientedEdge>(aSharedEntitiesIt.Value());
+   const bool aFaceBoundOrientation2 = GetFaceBoundOrientation(anOrientedEdge2, theShareTool);
+   const bool anIsCumulated2         = aFaceBoundOrientation2 != anOrientedEdge2->Orientation();
+ 

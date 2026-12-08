@@ -1,0 +1,65 @@
+{
+  "exp": 30,
+  "title": "Seed Brent with the sampled minimum",
+  "commit": "254fdb5",
+  "hypothesis": "Start refinement at the known best sample over each bracket; potentially avoid repeated near-boundary search.",
+  "intuition": "Start refinement at the known best sample over each bracket; potentially avoid repeated near-boundary search.",
+  "prediction": "Improve Voron total by at least 3% without changing stored geometry or XCAF metadata.",
+  "status": "discard",
+  "metric": 33.885117988126886,
+  "resource": 1.7257804870605469,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 15.248995,
+      "read": 0.813082,
+      "transfer": 14.435913
+    },
+    {
+      "input": "voron #1",
+      "value": 76.064214,
+      "read": 13.561973,
+      "transfer": 62.502241
+    },
+    {
+      "input": "eixoy #2",
+      "value": 15.082074,
+      "read": 0.780743,
+      "transfer": 14.301331
+    },
+    {
+      "input": "voron #2",
+      "value": 75.36216,
+      "read": 13.669049,
+      "transfer": 61.693111
+    }
+  ],
+  "per_input": {
+    "eixoy": 15.165304844137822,
+    "voron": 75.71237326713677
+  },
+  "verdict": "Voron total fell 6.4% and EixoY fell 1.9%, but a focused rational-surface test exceeded the parameter-error limit.",
+  "reflection": "Keep the interior solve unchanged in the next experiment.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.8097040872689232,
+        "primary_metric": 15.452487752360394
+      },
+      "voron": {
+        "read_s": 13.63506770435413,
+        "primary_metric": 80.91193549195744
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.7967484420606042,
+        "primary_metric": 15.16530484413782
+      },
+      "voron": {
+        "read_s": 13.615405740325075,
+        "primary_metric": 75.71237326713673
+      }
+    }
+  }
+}

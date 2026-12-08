@@ -1,0 +1,43 @@
+{
+  "exp": 5,
+  "title": "Memoize deviation samples",
+  "commit": "28c1390",
+  "hypothesis": "Cache successful objective evaluations at identical curve parameters.",
+  "intuition": "Cache successful objective evaluations at identical curve parameters.",
+  "prediction": "Cut Voron load by at least 4% if the global and local searches often revisit numerical samples.",
+  "status": "discard",
+  "metric": 36.34190852789821,
+  "resource": 1.7253379821777344,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 14.064781,
+      "read": 0.694495,
+      "transfer": 13.370286
+    },
+    {
+      "input": "voron #1",
+      "value": 94.807422,
+      "read": 9.930736,
+      "transfer": 84.876687
+    },
+    {
+      "input": "eixoy #2",
+      "value": 13.816547,
+      "read": 0.678035,
+      "transfer": 13.138512
+    },
+    {
+      "input": "voron #2",
+      "value": 94.67953,
+      "read": 9.856864,
+      "transfer": 84.822667
+    }
+  ],
+  "per_input": {
+    "eixoy": 13.940111467675111,
+    "voron": 94.74345442019546
+  },
+  "verdict": "Voron improved 1.2% but EixoY slowed 0.6%; not enough to justify a cache.",
+  "reflection": "Most optimizer evaluations use genuinely new parameters."
+}

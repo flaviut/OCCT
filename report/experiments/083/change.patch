@@ -1,0 +1,33 @@
+commit 2e20a2dfd203de9e8b2b7834248ca8876daa74bb
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 17:19:04 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 17:19:04 2026 -0500
+
+    Use twelve workers for large spline grids
+    
+    Give large projection grids and root batches access to both chiplets
+    when the caller has idle workers. Keep the existing per-worker grain.
+
+diff --git a/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.cxx b/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.cxx
+index 9c76093c3a..8596bc189a 100644
+--- a/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.cxx
++++ b/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.cxx
+@@ -644,7 +644,7 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
+       return false;
+     }
+     auto&     aPool    = *OSD_ThreadPool::DefaultPool();
+-    const int aWorkers = std::min({6, aRows / 8, aPool.NbDefaultThreadsToLaunch()});
++    const int aWorkers = std::min({12, aRows / 8, aPool.NbDefaultThreadsToLaunch()});
+     if (aWorkers < 2)
+     {
+       return false;
+@@ -1175,7 +1175,7 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
+       const auto solveParallel = [&] {
+         auto&     aPool = *OSD_ThreadPool::DefaultPool();
+         const int aWorkers =
+-          std::min({6, int(aSeeds.size() / 12), aPool.NbDefaultThreadsToLaunch()});
++          std::min({12, int(aSeeds.size() / 12), aPool.NbDefaultThreadsToLaunch()});
+         if (aWorkers < 2)
+         {
+           return false;

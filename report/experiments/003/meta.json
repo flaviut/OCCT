@@ -1,0 +1,43 @@
+{
+  "exp": 3,
+  "title": "Keep the previous surface span",
+  "commit": "249caa0",
+  "hypothesis": "Keep two coefficient patches per B-spline surface adaptor.",
+  "intuition": "Keep two coefficient patches per B-spline surface adaptor.",
+  "prediction": "Reduce EixoY load by 5-10% if alternating neighboring spans account for most surface cache rebuilds.",
+  "status": "discard",
+  "metric": 37.444668547538605,
+  "resource": 1.7257003784179688,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 14.387346,
+      "read": 0.684178,
+      "transfer": 13.703168
+    },
+    {
+      "input": "voron #1",
+      "value": 98.246841,
+      "read": 9.890088,
+      "transfer": 88.356753
+    },
+    {
+      "input": "eixoy #2",
+      "value": 14.203722,
+      "read": 0.665357,
+      "transfer": 13.538365
+    },
+    {
+      "input": "voron #2",
+      "value": 97.917094,
+      "read": 9.794288,
+      "transfer": 88.122806
+    }
+  ],
+  "per_input": {
+    "eixoy": 14.295239169101437,
+    "voron": 98.08182892564781
+  },
+  "verdict": "Both inputs were slower than the current best.",
+  "reflection": "A one-entry lookback did not avoid enough full-surface cache rebuilds to pay for its extra validation and storage."
+}

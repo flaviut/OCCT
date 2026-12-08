@@ -1,0 +1,34 @@
+commit 89c8a40374776b2eb7b32c8b8115b802684f4759
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 12:09:18 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 12:09:18 2026 -0500
+
+    Limit sampled seeds to endpoint brackets
+    
+    Preserve the proven interior search. Only reuse samples when the
+    minimum lies against the sampled bracket boundary.
+
+diff --git a/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx b/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
+index d90a06fe25..e139640a07 100644
+--- a/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
++++ b/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
+@@ -1494,7 +1494,7 @@ bool MinComputing(GeomLib_CheckCurveOnSurface_TargetFunc& theFunction,
+       continue;
+     }
+     auto aLocal = MathUtils::MakeScalar([&](double theParameter, double& theValue) {
+-      if (theParameter == aSeed)
++      if (aSeed != 0.5 && theParameter == aSeed)
+       {
+         theValue = aSeedValue;
+         return true;
+@@ -1513,7 +1513,8 @@ bool MinComputing(GeomLib_CheckCurveOnSurface_TargetFunc& theFunction,
+     });
+     MathUtils::Config aConfig;
+     aConfig.XTolerance  = Precision::PConfusion() / std::max(1.0, aBracket.Length());
+-    const auto aMinimum = MathOpt::Brent(aLocal, 0.0, 1.0, aSeed, aConfig);
++    const auto aMinimum = aSeed == 0.5 ? MathOpt::Brent(aLocal, 0.0, 1.0, aConfig)
++                                       : MathOpt::Brent(aLocal, 0.0, 1.0, aSeed, aConfig);
+     if (!aMinimum.IsDone())
+     {
+       return false;

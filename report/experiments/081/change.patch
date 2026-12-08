@@ -1,0 +1,213 @@
+commit 852a08650b3172de5b9e37de898601ce23a901a3
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 17:03:04 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 17:03:04 2026 -0500
+
+    Solve native spline projection seeds in parallel
+    
+    Keep native adaptor caches private and reduce root candidates in
+    seed order so the original UV duplicate rule still applies.
+
+diff --git a/src/ModelingData/TKGeomBase/Extrema/Extrema_FuncPSNorm.cxx b/src/ModelingData/TKGeomBase/Extrema/Extrema_FuncPSNorm.cxx
+index ff7121c6d3..f5d436bbc4 100644
+--- a/src/ModelingData/TKGeomBase/Extrema/Extrema_FuncPSNorm.cxx
++++ b/src/ModelingData/TKGeomBase/Extrema/Extrema_FuncPSNorm.cxx
+@@ -151,26 +151,28 @@ int Extrema_FuncPSNorm::GetStateNumber()
+   {
+     throw Standard_TypeMismatch();
+   }
+-  // comparison of solution with previous solutions
++  addPoint(Extrema_POnSurf(myU, myV, myPs));
++  return 0;
++}
++
++void Extrema_FuncPSNorm::addPoint(const Extrema_POnSurf& thePoint)
++{
++  double anU, aV;
++  thePoint.Parameter(anU, aV);
+   int              i = 1, nbSol = mySqDist.Length();
+   constexpr double tol2d = Precision::PConfusion() * Precision::PConfusion();
+ 
+   for (; i <= nbSol; i++)
+   {
+-    double aU, aV;
+-    myPoint(i).Parameter(aU, aV);
+-    if (((myU - aU) * (myU - aU) + (myV - aV) * (myV - aV)) <= tol2d)
++    double anOldU, anOldV;
++    myPoint(i).Parameter(anOldU, anOldV);
++    if (((anU - anOldU) * (anU - anOldU) + (aV - anOldV) * (aV - anOldV)) <= tol2d)
+     {
+-      break;
++      return;
+     }
+   }
+-  if (i <= nbSol)
+-  {
+-    return 0;
+-  }
+-  mySqDist.Append(myPs.SquareDistance(myP));
+-  myPoint.Append(Extrema_POnSurf(myU, myV, myPs));
+-  return 0;
++  mySqDist.Append(thePoint.Value().SquareDistance(myP));
++  myPoint.Append(thePoint);
+ }
+ 
+ //=============================================================================
+diff --git a/src/ModelingData/TKGeomBase/Extrema/Extrema_FuncPSNorm.hxx b/src/ModelingData/TKGeomBase/Extrema/Extrema_FuncPSNorm.hxx
+index b8169d4a00..5c2985098a 100644
+--- a/src/ModelingData/TKGeomBase/Extrema/Extrema_FuncPSNorm.hxx
++++ b/src/ModelingData/TKGeomBase/Extrema/Extrema_FuncPSNorm.hxx
+@@ -92,6 +92,9 @@ public:
+   Standard_EXPORT const Extrema_POnSurf& Point(const int N) const;
+ 
+ private:
++  friend class Extrema_GenExtPS;
++  void addPoint(const Extrema_POnSurf& thePoint);
++
+   gp_Pnt                                myP;
+   const Adaptor3d_Surface*              myS;
+   double                                myU;
+diff --git a/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.cxx b/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.cxx
+index 0a2dbee530..9c76093c3a 100644
+--- a/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.cxx
++++ b/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.cxx
+@@ -998,6 +998,13 @@ void Extrema_GenExtPS::BuildTree()
+ }
+ 
+ void Extrema_GenExtPS::FindSolution(const gp_Pnt& /*P*/, const Extrema_POnSurfParams& theParams)
++{
++  solveSeed(theParams, myF);
++  myDone = true;
++}
++
++void Extrema_GenExtPS::solveSeed(const Extrema_POnSurfParams& theParams,
++                                 Extrema_FuncPSNorm&          theFunction) const
+ {
+   math_Vector Tol(1, 2);
+   Tol(1) = mytolu;
+@@ -1012,10 +1019,8 @@ void Extrema_GenExtPS::FindSolution(const gp_Pnt& /*P*/, const Extrema_POnSurfPa
+   UVsup(1) = myusup;
+   UVsup(2) = myvsup;
+ 
+-  math_FunctionSetRoot S(myF, Tol);
+-  S.Perform(myF, UV, UVinf, UVsup);
+-
+-  myDone = true;
++  math_FunctionSetRoot S(theFunction, Tol);
++  S.Perform(theFunction, UV, UVinf, UVsup);
+ }
+ 
+ void Extrema_GenExtPS::SetFlag(const Extrema_ExtFlag F)
+@@ -1041,6 +1046,16 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
+   {
+     BuildGrid(P);
+     int NoU, NoV;
++    std::vector<const Extrema_POnSurfParams*> aSeeds;
++    const auto*                               anAdaptor = occ::is_instance<GeomAdaptor_Surface>(myS)
++                                                            ? static_cast<const GeomAdaptor_Surface*>(myS)
++                                                            : nullptr;
++    const auto*                               aSpline =
++      anAdaptor != nullptr && occ::is_instance<Geom_BSplineSurface>(anAdaptor->Surface())
++                                      ? static_cast<const Geom_BSplineSurface*>(anAdaptor->Surface().get())
++                                      : nullptr;
++    const bool toCollect = aSpline != nullptr && !aSpline->HasEvalRepresentation()
++                           && size_t(myusample - 1) * (myvsample - 1) >= 8192;
+ 
+     if (myFlag == Extrema_ExtFlag_MIN || myFlag == Extrema_ExtFlag_MINMAX)
+     {
+@@ -1142,12 +1157,80 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
+ 
+           if (isMin)
+           {
+-            FindSolution(P, aParam);
++            if (toCollect)
++            {
++              aSeeds.push_back(&aParam);
++            }
++            else
++            {
++              FindSolution(P, aParam);
++            }
+           }
+         }
+       }
+     }
+ 
++    if (!aSeeds.empty())
++    {
++      const auto solveParallel = [&] {
++        auto&     aPool = *OSD_ThreadPool::DefaultPool();
++        const int aWorkers =
++          std::min({6, int(aSeeds.size() / 12), aPool.NbDefaultThreadsToLaunch()});
++        if (aWorkers < 2)
++        {
++          return false;
++        }
++        OSD_ThreadPool::Launcher aLauncher(aPool, aWorkers);
++        if (!aLauncher.HasThreads())
++        {
++          return false;
++        }
++        const int                                 aChunks = aLauncher.NbThreads();
++        std::vector<std::vector<Extrema_POnSurf>> aResults(aChunks);
++        try
++        {
++          aLauncher.Perform(0, aChunks, [&](int, int theChunk) {
++            const auto         aSurface = myS->ShallowCopy();
++            Extrema_FuncPSNorm aFunction(P, *aSurface);
++            auto&              aPoints = aResults[theChunk];
++            const size_t       aFirst  = aSeeds.size() * theChunk / aChunks;
++            const size_t       aLast   = aSeeds.size() * (theChunk + 1) / aChunks;
++            aPoints.reserve(aLast - aFirst);
++            for (size_t i = aFirst; i < aLast; ++i)
++            {
++              aFunction.SetPoint(P);
++              solveSeed(*aSeeds[i], aFunction);
++              if (aFunction.NbExt() > 0)
++              {
++                aPoints.push_back(aFunction.Point(1));
++              }
++            }
++          });
++        }
++        catch (const Standard_ProgramError&)
++        {
++          return false;
++        }
++        // Deduplicate on the caller, in the original seed order across all chunks.
++        for (const auto& aChunk : aResults)
++        {
++          for (const auto& aPoint : aChunk)
++          {
++            myF.addPoint(aPoint);
++          }
++        }
++        myDone = true;
++        return true;
++      };
++      if (!solveParallel())
++      {
++        for (const auto* aSeed : aSeeds)
++        {
++          FindSolution(P, *aSeed);
++        }
++      }
++    }
++
+     if (myFlag == Extrema_ExtFlag_MAX || myFlag == Extrema_ExtFlag_MINMAX)
+     {
+       double Dist;
+diff --git a/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.hxx b/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.hxx
+index ebdcdb2812..e1d45bde6f 100644
+--- a/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.hxx
++++ b/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.hxx
+@@ -132,6 +132,8 @@ private:
+ 
+   Standard_EXPORT void FindSolution(const gp_Pnt& P, const Extrema_POnSurfParams& theParams);
+ 
++  void solveSeed(const Extrema_POnSurfParams& theParams, Extrema_FuncPSNorm& theFunction) const;
++
+   //! Selection of points to build grid, depending on the type of surface
+   Standard_EXPORT void GetGridPoints(const Adaptor3d_Surface& theSurf);
+ 

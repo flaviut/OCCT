@@ -1,0 +1,70 @@
+{
+  "exp": 81,
+  "title": "Solve native spline projection seeds in parallel",
+  "commit": "852a086",
+  "hypothesis": "EixoY made roughly 100,000 seed solves. Queries with four or more seeds spent 1.25 summed seconds solving roots; native spline roots can be evaluated separately and deduplicated in seed order.",
+  "intuition": "EixoY made roughly 100,000 seed solves. Queries with four or more seeds spent 1.25 summed seconds solving roots; native spline roots can be evaluated separately and deduplicated in seed order.",
+  "prediction": "Save at least 0.35 s EixoY transfer with exact ordered extrema and unchanged Voron output.",
+  "status": "keep",
+  "metric": 7.954521358511946,
+  "resource": 1.8415718078613281,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 4.101865,
+      "read": 0.423015,
+      "transfer": 3.67885
+    },
+    {
+      "input": "voron #1",
+      "value": 15.573486,
+      "read": 6.026787,
+      "transfer": 9.546699
+    },
+    {
+      "input": "eixoy #2",
+      "value": 4.081813,
+      "read": 0.433136,
+      "transfer": 3.648677
+    },
+    {
+      "input": "voron #2",
+      "value": 15.354508,
+      "read": 5.883361,
+      "transfer": 9.471146
+    }
+  ],
+  "per_input": {
+    "eixoy": 4.091826716913242,
+    "voron": 15.463609390271337
+  },
+  "verdict": "EixoY transfer fell 4.50 \u2192 3.66 s and total fell 4.95 \u2192 4.09 s. Voron total was 15.46 s (+0.7%).",
+  "reflection": "Private native adaptors solve the same roots. The original UV duplicate rule runs in seed order. Exact ordered extrema, geometry, XCAF, read and transfer checks matched; 958 focused tests passed.",
+  "patch": "0026-parallelize-spline-projection-roots.patch",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.44559179230098034,
+        "transfer_s": 4.498605791343136,
+        "primary_metric": 4.945375446253601
+      },
+      "voron": {
+        "read_s": 5.892953889631921,
+        "transfer_s": 9.462844734487138,
+        "primary_metric": 15.355888919233717
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.42804558757216504,
+        "transfer_s": 3.663732438572719,
+        "primary_metric": 4.091826716913242
+      },
+      "voron": {
+        "read_s": 5.954642188335669,
+        "transfer_s": 9.508847461551479,
+        "primary_metric": 15.463609390271337
+      }
+    }
+  }
+}

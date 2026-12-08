@@ -1,0 +1,69 @@
+{
+  "exp": 79,
+  "title": "Cache general-module dispatch in one map",
+  "commit": "c801d23",
+  "hypothesis": "The same type key currently passes through multiple hash lookups and a repeated downcast in graph evaluation and semantic validation.",
+  "intuition": "The same type key currently passes through multiple hash lookups and a repeated downcast in graph evaluation and semantic validation.",
+  "prediction": "Save at least 0.10 s in Voron read while preserving analysis and semantic reports.",
+  "status": "discard",
+  "metric": 8.573171463762645,
+  "resource": 1.864349365234375,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 4.655696,
+      "read": 0.405791,
+      "transfer": 4.249905
+    },
+    {
+      "input": "voron #1",
+      "value": 15.884069,
+      "read": 6.026739,
+      "transfer": 9.85733
+    },
+    {
+      "input": "eixoy #2",
+      "value": 4.738919,
+      "read": 0.43492,
+      "transfer": 4.303999
+    },
+    {
+      "input": "voron #2",
+      "value": 15.414888,
+      "read": 5.818621,
+      "transfer": 9.596267
+    }
+  ],
+  "per_input": {
+    "eixoy": 4.697123186869172,
+    "voron": 15.647720109308958
+  },
+  "verdict": "Clean Voron ABBA read was 5.934 \u2192 5.922 s and total 15.46 \u2192 15.65 s, below the 0.10 s read gate.",
+  "reflection": "A previous batch overlapped an unrelated test run. Reducing dispatch probes did not produce a repeatable gain.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.46306979792467573,
+        "transfer_s": 4.429093467979086,
+        "primary_metric": 4.892957421516358
+      },
+      "voron": {
+        "read_s": 5.933843461179441,
+        "transfer_s": 9.52808743796319,
+        "primary_metric": 15.461930564717395
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.42010310843886883,
+        "transfer_s": 4.276866477936271,
+        "primary_metric": 4.697123186869172
+      },
+      "voron": {
+        "read_s": 5.921765792980925,
+        "transfer_s": 9.72592260852974,
+        "primary_metric": 15.647720109308958
+      }
+    }
+  }
+}

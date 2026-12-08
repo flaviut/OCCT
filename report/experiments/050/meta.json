@@ -1,0 +1,73 @@
+{
+  "exp": 50,
+  "title": "Append parser arguments through the record tail",
+  "commit": "972d10b",
+  "hypothesis": "Simplify the per-argument append path without changing the token stream, parser, or allocation strategy.",
+  "intuition": "Simplify the per-argument append path without changing the token stream, parser, or allocation strategy.",
+  "prediction": "Keep the smaller implementation if neither model regresses and both outputs match.",
+  "status": "discard",
+  "metric": 12.162770598471973,
+  "resource": 1.8792724609375,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 7.061345,
+      "read": 0.679638,
+      "transfer": 6.381707
+    },
+    {
+      "input": "voron #1",
+      "value": 20.904963,
+      "read": 9.676818,
+      "transfer": 11.228145
+    },
+    {
+      "input": "eixoy #2",
+      "value": 7.071653,
+      "read": 0.6669,
+      "transfer": 6.404753
+    },
+    {
+      "input": "voron #2",
+      "value": 20.96391,
+      "read": 9.666489,
+      "transfer": 11.297421
+    }
+  ],
+  "per_input": {
+    "eixoy": 7.0664971204469476,
+    "voron": 20.934415752184965
+  },
+  "verdict": "Twelve-core ABBA: EixoY 7.04 to 7.07 s; Voron 20.98 to 20.93 s. Voron read fell from 9.81 to 9.67 s.",
+  "reflection": "Both fingerprints matched. The simpler tail append does not improve the reader and was reverted.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.6685744691431165,
+        "transfer_s": 6.371882893230226,
+        "primary_metric": 7.040513622048466,
+        "peak_rss_kib": 196525.82535636378
+      },
+      "voron": {
+        "read_s": 9.80883175688777,
+        "transfer_s": 11.170887250988526,
+        "primary_metric": 20.979730562727873,
+        "peak_rss_kib": 1955392.4196232324
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.6732388745460263,
+        "transfer_s": 6.393219615606131,
+        "primary_metric": 7.0664971204469476,
+        "peak_rss_kib": 197183.44461947103
+      },
+      "voron": {
+        "read_s": 9.671652121121914,
+        "transfer_s": 11.262729736349222,
+        "primary_metric": 20.934415752184965,
+        "peak_rss_kib": 1969307.6020165058
+      }
+    }
+  }
+}

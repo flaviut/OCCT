@@ -1,0 +1,43 @@
+{
+  "exp": 1,
+  "title": "Unmodified baseline",
+  "commit": "7ef19cb",
+  "hypothesis": "Baseline",
+  "intuition": "Baseline",
+  "prediction": "Time STEP read plus XCAF transfer",
+  "status": "baseline",
+  "metric": 37.49211831921333,
+  "resource": 1.7256355285644531,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 14.286283,
+      "read": 0.706679,
+      "transfer": 13.579604
+    },
+    {
+      "input": "voron #1",
+      "value": 98.015888,
+      "read": 9.812659,
+      "transfer": 88.203229
+    },
+    {
+      "input": "eixoy #2",
+      "value": 14.504734,
+      "read": 0.665476,
+      "transfer": 13.839258
+    },
+    {
+      "input": "voron #2",
+      "value": 97.282432,
+      "read": 9.983894,
+      "transfer": 87.298538
+    }
+  ],
+  "per_input": {
+    "eixoy": 14.395094121391566,
+    "voron": 97.64847136171471
+  },
+  "verdict": "Baseline on both public inputs.",
+  "reflection": "Transfer dominates; B-spline evaluation is hot on EixoY, while Voron also spends time on wire healing and parsing."
+}

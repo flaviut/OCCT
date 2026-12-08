@@ -1,0 +1,93 @@
+commit 2858e64a1a6aab19c9c1a64a425224cfd5f59d44
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 17:39:42 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 17:39:42 2026 -0500
+
+    Reuse root solver scratch across seeds
+    
+    Large projection batches repeatedly construct the same solver. Keep
+    one per worker while performing the same bounded solves in each chunk.
+
+diff --git a/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.cxx b/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.cxx
+index 2e23ea6e5c..36b124635e 100644
+--- a/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.cxx
++++ b/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.cxx
+@@ -1007,17 +1007,18 @@ void Extrema_GenExtPS::BuildTree()
+ 
+ void Extrema_GenExtPS::FindSolution(const gp_Pnt& /*P*/, const Extrema_POnSurfParams& theParams)
+ {
+-  solveSeed(theParams, myF);
++  math_Vector aTol(1, 2);
++  aTol(1) = mytolu;
++  aTol(2) = mytolv;
++  math_FunctionSetRoot aSolver(myF, aTol);
++  solveSeed(theParams, myF, aSolver);
+   myDone = true;
+ }
+ 
+ void Extrema_GenExtPS::solveSeed(const Extrema_POnSurfParams& theParams,
+-                                 Extrema_FuncPSNorm&          theFunction) const
++                                 Extrema_FuncPSNorm&          theFunction,
++                                 math_FunctionSetRoot&        theSolver) const
+ {
+-  math_Vector Tol(1, 2);
+-  Tol(1) = mytolu;
+-  Tol(2) = mytolv;
+-
+   math_Vector UV(1, 2);
+   theParams.Parameter(UV(1), UV(2));
+ 
+@@ -1027,8 +1028,7 @@ void Extrema_GenExtPS::solveSeed(const Extrema_POnSurfParams& theParams,
+   UVsup(1) = myusup;
+   UVsup(2) = myvsup;
+ 
+-  math_FunctionSetRoot S(theFunction, Tol);
+-  S.Perform(theFunction, UV, UVinf, UVsup);
++  theSolver.Perform(theFunction, UV, UVinf, UVsup);
+ }
+ 
+ void Extrema_GenExtPS::SetFlag(const Extrema_ExtFlag F)
+@@ -1200,6 +1200,10 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
+           aLauncher.Perform(0, aChunks, [&](int, int theChunk) {
+             const auto         aSurface = myS->ShallowCopy();
+             Extrema_FuncPSNorm aFunction(P, *aSurface);
++            math_Vector        aTol(1, 2);
++            aTol(1) = mytolu;
++            aTol(2) = mytolv;
++            math_FunctionSetRoot aSolver(aFunction, aTol);
+             auto&              aPoints = aResults[theChunk];
+             const size_t       aFirst  = aSeeds.size() * theChunk / aChunks;
+             const size_t       aLast   = aSeeds.size() * (theChunk + 1) / aChunks;
+@@ -1207,7 +1211,7 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
+             for (size_t i = aFirst; i < aLast; ++i)
+             {
+               aFunction.SetPoint(P);
+-              solveSeed(*aSeeds[i], aFunction);
++              solveSeed(*aSeeds[i], aFunction, aSolver);
+               if (aFunction.NbExt() > 0)
+               {
+                 aPoints.push_back(aFunction.Point(1));
+diff --git a/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.hxx b/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.hxx
+index e1d45bde6f..e4bd35cc08 100644
+--- a/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.hxx
++++ b/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.hxx
+@@ -29,6 +29,7 @@
+ #include <Extrema_ExtAlgo.hxx>
+ 
+ class Adaptor3d_Surface;
++class math_FunctionSetRoot;
+ 
+ //! It calculates all the extremum distances
+ //! between a point and a surface.
+@@ -132,7 +133,9 @@ private:
+ 
+   Standard_EXPORT void FindSolution(const gp_Pnt& P, const Extrema_POnSurfParams& theParams);
+ 
+-  void solveSeed(const Extrema_POnSurfParams& theParams, Extrema_FuncPSNorm& theFunction) const;
++  void solveSeed(const Extrema_POnSurfParams& theParams,
++                 Extrema_FuncPSNorm&          theFunction,
++                 math_FunctionSetRoot&        theSolver) const;
+ 
+   //! Selection of points to build grid, depending on the type of surface
+   Standard_EXPORT void GetGridPoints(const Adaptor3d_Surface& theSurf);

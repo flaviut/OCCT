@@ -1,0 +1,69 @@
+{
+  "exp": 62,
+  "title": "Cache native AP214 reader dispatch",
+  "commit": "34123ee",
+  "hypothesis": "Avoid reselecting the reader library module and case for every instance of a native AP214 type.",
+  "intuition": "Avoid reselecting the reader library module and case for every instance of a native AP214 type.",
+  "prediction": "Save at least 2% of matched Voron read time without changing geometry or diagnostic output.",
+  "status": "discard",
+  "metric": 10.94819239631064,
+  "resource": 1.8795814514160156,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 6.816826,
+      "read": 0.41575,
+      "transfer": 6.401076
+    },
+    {
+      "input": "voron #1",
+      "value": 17.607443,
+      "read": 5.666887,
+      "transfer": 11.940556
+    },
+    {
+      "input": "eixoy #2",
+      "value": 6.808043,
+      "read": 0.402925,
+      "transfer": 6.405119
+    },
+    {
+      "input": "voron #2",
+      "value": 17.582025,
+      "read": 5.698454,
+      "transfer": 11.883571
+    }
+  ],
+  "per_input": {
+    "eixoy": 6.812433084553417,
+    "voron": 17.59472941002717
+  },
+  "verdict": "Voron read marginally improved from 5.75 to 5.68 s; total worsened from 17.32 to 17.59 s.",
+  "reflection": "The native dispatch cache did not justify its extra state. Test subsequent changes without it before retaining them.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.4156466727835073,
+        "transfer_s": 6.422092288846059,
+        "primary_metric": 6.837744046866335
+      },
+      "voron": {
+        "read_s": 5.750753782778481,
+        "transfer_s": 11.567065811529474,
+        "primary_metric": 17.31782375165713
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.40928726922541825,
+        "transfer_s": 6.403097180899569,
+        "primary_metric": 6.812433084553417
+      },
+      "voron": {
+        "read_s": 5.6826485807850196,
+        "transfer_s": 11.912029424303654,
+        "primary_metric": 17.59472941002717
+      }
+    }
+  }
+}

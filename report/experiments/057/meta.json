@@ -1,0 +1,71 @@
+{
+  "exp": 57,
+  "title": "Use full Flex tables without rewriting quoted-text rules",
+  "commit": "467ea88",
+  "hypothesis": "Replace the entity-label rule that makes Flex keep state after each byte; use full DFA tables and leave Bison unchanged.",
+  "intuition": "Replace the entity-label rule that makes Flex keep state after each byte; use full DFA tables and leave Bison unchanged.",
+  "prediction": "Cut serial syntax parsing by at least 10% and preserve record fingerprints and diagnostics.",
+  "status": "keep",
+  "metric": 11.142215588828817,
+  "resource": 1.8816986083984375,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 7.044777,
+      "read": 0.480228,
+      "transfer": 6.56455
+    },
+    {
+      "input": "voron #1",
+      "value": 17.559749,
+      "read": 6.308268,
+      "transfer": 11.25148
+    },
+    {
+      "input": "eixoy #2",
+      "value": 7.137845,
+      "read": 0.541523,
+      "transfer": 6.596323
+    },
+    {
+      "input": "voron #2",
+      "value": 17.455551,
+      "read": 6.224615,
+      "transfer": 11.230936
+    }
+  ],
+  "per_input": {
+    "eixoy": 7.091158317620965,
+    "voron": 17.507572482120384
+  },
+  "verdict": "Single-core parsing improved from 4.89 to 4.33 s on Voron and 0.319 to 0.273 s on EixoY. Twelve-core import improved only 0.9% on Voron and slowed 1.4% on EixoY.",
+  "reflection": "Both outputs and diagnostics matched. Retained with the Bison change for single-core reader performance; the isolated Flex run did not materially improve 12-core import.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.45686455221761296,
+        "transfer_s": 6.53697225938431,
+        "primary_metric": 6.9939243803414834
+      },
+      "voron": {
+        "read_s": 6.414801978516173,
+        "transfer_s": 11.25899648427563,
+        "primary_metric": 17.674044781091283
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.5099553973084312,
+        "transfer_s": 6.580417323365593,
+        "primary_metric": 7.091158317620965
+      },
+      "voron": {
+        "read_s": 6.266301909166203,
+        "transfer_s": 11.24120330682085,
+        "primary_metric": 17.507572482120384
+      }
+    }
+  },
+  "patch": "0017-use-full-step-lexer-tables.patch",
+  "retained_commit": "f65e5036a3"
+}

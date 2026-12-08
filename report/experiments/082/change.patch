@@ -1,0 +1,102 @@
+commit e337efde8e13fdf02027bb4d305d166f754dd07d
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 17:06:50 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 17:06:50 2026 -0500
+
+    Avoid redundant shape replacement copies
+    
+    Lookup replacement keys without copying unchanged shapes. Preserve
+    orientation and location adjustment when a replacement exists.
+
+diff --git a/src/ModelingData/TKBRep/BRepTools/BRepTools_ReShape.cxx b/src/ModelingData/TKBRep/BRepTools/BRepTools_ReShape.cxx
+index 71a66ccd3f..c982661f21 100644
+--- a/src/ModelingData/TKBRep/BRepTools/BRepTools_ReShape.cxx
++++ b/src/ModelingData/TKBRep/BRepTools/BRepTools_ReShape.cxx
+@@ -226,67 +226,48 @@ void BRepTools_ReShape::replace(const TopoDS_Shape&    ashape,
+ 
+ bool BRepTools_ReShape::IsRecorded(const TopoDS_Shape& ashape) const
+ {
+-  TopoDS_Shape shape = ashape;
+-  if (myConsiderLocation)
++  if (ashape.IsNull())
+   {
+-    TopLoc_Location nullLoc;
+-    shape.Location(nullLoc);
++    return false;
+   }
+-  if (shape.IsNull())
++  if (!myConsiderLocation || ashape.Location().IsIdentity())
+   {
+-    return false;
++    return myShapeToReplacement.IsBound(ashape);
+   }
+-  return myShapeToReplacement.IsBound(shape);
++  return myShapeToReplacement.IsBound(ashape.Located(TopLoc_Location(), false));
+ }
+ 
+ //=================================================================================================
+ 
+ TopoDS_Shape BRepTools_ReShape::Value(const TopoDS_Shape& ashape) const
+ {
+-  TopoDS_Shape res;
+   if (ashape.IsNull())
+   {
+-    return res;
++    return {};
+   }
+-  TopoDS_Shape shape = ashape;
+-  if (myConsiderLocation)
++  const auto* aReplacement =
++    !myConsiderLocation || ashape.Location().IsIdentity()
++      ? myShapeToReplacement.Seek(ashape)
++      : myShapeToReplacement.Seek(ashape.Located(TopLoc_Location(), false));
++  if (aReplacement == nullptr)
+   {
+-    TopLoc_Location nullLoc;
+-    shape.Location(nullLoc);
++    return ashape;
+   }
+ 
+-  bool fromMap = false;
+-  if (!myShapeToReplacement.IsBound(shape))
+-  {
+-    res = shape;
+-  }
+-  else
++  TopoDS_Shape res = aReplacement->Result();
++  if (ashape.Orientation() == TopAbs_REVERSED)
+   {
+-    res = myShapeToReplacement(shape).Result();
+-    if (shape.Orientation() == TopAbs_REVERSED)
+-    {
+-      res.Reverse();
+-    }
+-    fromMap = true;
++    res.Reverse();
+   }
+-  // for INTERNAL/EXTERNAL, since they are not fully supported, keep orientation
+-  if (shape.Orientation() == TopAbs_INTERNAL || shape.Orientation() == TopAbs_EXTERNAL)
++  // Preserve orientations that the replacement cannot represent on its own.
++  if (ashape.Orientation() == TopAbs_INTERNAL || ashape.Orientation() == TopAbs_EXTERNAL)
+   {
+-    res.Orientation(shape.Orientation());
++    res.Orientation(ashape.Orientation());
+   }
+ 
+   if (myConsiderLocation)
+   {
+-    // sln 29.11.01 Bug22: Recalculate location of resulting shape in accordance with
+-    // whether result is from map or not
+-    if (fromMap)
+-    {
+-      res.Location(ashape.Location() * res.Location(), false);
+-    }
+-    else
+-    {
+-      res.Location(ashape.Location(), false);
+-    }
++    res.Location(ashape.Location() * res.Location(), false);
+   }
+ 
+   return res;

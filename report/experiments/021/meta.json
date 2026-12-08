@@ -1,0 +1,31 @@
+{
+  "exp": 21,
+  "title": "Isolate the final same-parameter sweep",
+  "commit": "7b46ede",
+  "hypothesis": "Remove only the final global edge sweep while keeping face-local checks.",
+  "intuition": "Remove only the final global edge sweep while keeping face-local checks.",
+  "prediction": "Measure the maximum gain from deduplicating the global sweep and whether it is wholly redundant.",
+  "status": "discard",
+  "metric": 18.923376578199438,
+  "resource": 1.7243232727050781,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 7.829339,
+      "read": 0.687812,
+      "transfer": 7.141527
+    },
+    {
+      "input": "voron #1",
+      "value": 45.737473,
+      "read": 9.761636,
+      "transfer": 35.975837
+    }
+  ],
+  "per_input": {
+    "eixoy": 7.829339000000001,
+    "voron": 45.737472999999994
+  },
+  "verdict": "Skipping the final sweep takes 7.83 s on EixoY and 45.74 s on Voron, but drops required tolerances by as much as 0.0583 model units.",
+  "reflection": "The sweep is expensive but cannot simply be removed; reuse must distinguish changed geometry from unchanged representations."
+}

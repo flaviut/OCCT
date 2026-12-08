@@ -1,0 +1,29 @@
+{
+  "title": "AAE session: OCCT STEP loading",
+  "subtitle": "STEP read and XCAF transfer on EixoY and Voron",
+  "target": "OCCT STEP loading, including geometry transfer and healing",
+  "metric": "geometric mean STEP load time",
+  "unit": "s",
+  "direction": "lower",
+  "resource": "peak RSS [GiB]",
+  "machine": "AMD Ryzen 9 5900X, 12 cores, 62 GiB RAM",
+  "branch": "aae/dec07-step",
+  "date": "2026-12-07",
+  "kb_contributions": false,
+  "baseline_commit": "7ef19cb10c",
+  "best_commit": "607b0fb1b1",
+  "current_experiment": 92,
+  "remaining_budget": 0,
+  "benchmark_command": "bash /tmp/occt-step-aae.mtTqxW/bench-paired.sh compare <control> <candidate> <run>",
+  "assertions": [
+    "Both STEP files transfer successfully",
+    "Preserve geometry and topology; numerical tolerance differences do not require identical B-rep bytes",
+    "Exact label fingerprint: structure, references, placements, names, visibility and colors"
+  ],
+  "next_hypothesis": null,
+  "summary": "91 hypotheses tested; 30 patches retained. EixoY loads in 3.58 s and Voron in 14.98 s.",
+  "final_matched_prefix": "confirm92",
+  "focused_test_summary": "958 passed, 2 skipped at the final checkpoint",
+  "grid_matched_prefix": "final76",
+  "status": "complete"
+}

@@ -1,0 +1,86 @@
+commit 2cee385605553a1866338c7bf200e91ed35af899
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 15:31:52 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 15:31:52 2026 -0500
+
+    Filter reverse references before copying them
+    
+    STEP edge checks need only specific sharing types. Filter the graph
+    list directly without materializing and then filtering two lists.
+
+diff --git a/src/DataExchange/TKDESTEP/RWStepShape/RWStepShape_RWEdgeCurve.cxx b/src/DataExchange/TKDESTEP/RWStepShape/RWStepShape_RWEdgeCurve.cxx
+index 6428f26378..cf88eea996 100644
+--- a/src/DataExchange/TKDESTEP/RWStepShape/RWStepShape_RWEdgeCurve.cxx
++++ b/src/DataExchange/TKDESTEP/RWStepShape/RWStepShape_RWEdgeCurve.cxx
+@@ -48,8 +48,7 @@ template <typename StepShapeType>
+ occ::handle<StepShapeType> GetSharing(const occ::handle<Standard_Transient>& theStepEntity,
+                                       const Interface_ShareTool&             theShareTool)
+ {
+-  Interface_EntityIterator aSharedEntitiesIt = theShareTool.Sharings(theStepEntity);
+-  aSharedEntitiesIt.SelectType(STANDARD_TYPE(StepShapeType), true);
++  auto aSharedEntitiesIt = theShareTool.Sharings(theStepEntity, STANDARD_TYPE(StepShapeType));
+   return aSharedEntitiesIt.NbEntities() == 0
+            ? occ::handle<StepShapeType>{}
+            : occ::down_cast<StepShapeType>(aSharedEntitiesIt.Value());
+@@ -226,8 +225,8 @@ void RWStepShape_RWEdgeCurve::Check(const occ::handle<StepShape_EdgeCurve>& theE
+   }
+ 
+   // 2- Two-Manifold Topology
+-  Interface_EntityIterator aSharedEntitiesIt = theShareTool.Sharings(theEdgeCurve);
+-  aSharedEntitiesIt.SelectType(STANDARD_TYPE(StepShape_OrientedEdge), true);
++  auto aSharedEntitiesIt =
++    theShareTool.Sharings(theEdgeCurve, STANDARD_TYPE(StepShape_OrientedEdge));
+   if (aSharedEntitiesIt.NbEntities() != 2)
+   {
+     return;
+diff --git a/src/DataExchange/TKXSBase/Interface/Interface_ShareTool.cxx b/src/DataExchange/TKXSBase/Interface/Interface_ShareTool.cxx
+index 9d8bcc8ea1..47fd91bb4e 100644
+--- a/src/DataExchange/TKXSBase/Interface/Interface_ShareTool.cxx
++++ b/src/DataExchange/TKXSBase/Interface/Interface_ShareTool.cxx
+@@ -126,6 +126,29 @@ Interface_EntityIterator Interface_ShareTool::Sharings(
+   return theHGraph->Graph().Sharings(ent);
+ }
+ 
++Interface_EntityIterator Interface_ShareTool::Sharings(
++  const occ::handle<Standard_Transient>& theEntity,
++  const occ::handle<Standard_Type>&      theType) const
++{
++  Interface_EntityIterator aResult;
++  const Interface_Graph&   aGraph  = Graph();
++  const int                aNumber = aGraph.EntityNumber(theEntity);
++  if (aNumber == 0)
++  {
++    return aResult;
++  }
++
++  for (const int aSharing : aGraph.SharingTable()->Value(aNumber))
++  {
++    const auto& anEntity = aGraph.Entity(aSharing);
++    if (!anEntity.IsNull() && anEntity->IsKind(theType))
++    {
++      aResult.AddItem(anEntity);
++    }
++  }
++  return aResult;
++}
++
+ int Interface_ShareTool::NbTypedSharings(const occ::handle<Standard_Transient>& ent,
+                                          const occ::handle<Standard_Type>&      atype) const
+ {
+diff --git a/src/DataExchange/TKXSBase/Interface/Interface_ShareTool.hxx b/src/DataExchange/TKXSBase/Interface/Interface_ShareTool.hxx
+index 1b413f7e1b..ca9609e503 100644
+--- a/src/DataExchange/TKXSBase/Interface/Interface_ShareTool.hxx
++++ b/src/DataExchange/TKXSBase/Interface/Interface_ShareTool.hxx
+@@ -86,6 +86,11 @@ public:
+   Standard_EXPORT Interface_EntityIterator
+     Sharings(const occ::handle<Standard_Transient>& ent) const;
+ 
++  //! Returns the sharing entities of the given type, in graph order.
++  Standard_EXPORT Interface_EntityIterator
++    Sharings(const occ::handle<Standard_Transient>& theEntity,
++             const occ::handle<Standard_Type>&      theType) const;
++
+   //! Returns the count of Sharing Entities of an Entity, which
+   //! are Kind of a given Type
+   Standard_EXPORT int NbTypedSharings(const occ::handle<Standard_Transient>& ent,

@@ -1,0 +1,141 @@
+commit 0982ccb3264ea7308c7f41e3bbd56c6140743076
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 09:19:17 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 09:19:17 2026 -0500
+
+    Bound and invalidate cached spline patches
+    
+    Limit retained coefficients on large surfaces and discard them when
+    the underlying spline is edited.
+
+diff --git a/src/ModelingData/TKG3d/Geom/Geom_BSplineSurface.hxx b/src/ModelingData/TKG3d/Geom/Geom_BSplineSurface.hxx
+index 69d0355f92..ba40bf2074 100644
+--- a/src/ModelingData/TKG3d/Geom/Geom_BSplineSurface.hxx
++++ b/src/ModelingData/TKG3d/Geom/Geom_BSplineSurface.hxx
+@@ -237,7 +237,11 @@ public:
+     const occ::handle<GeomEval_RepSurfaceDesc::Base>& theDesc);
+ 
+   //! Removes the evaluation representation.
+-  void ClearEvalRepresentation() { myEvalRep.Nullify(); }
++  void ClearEvalRepresentation()
++  {
++    myEvalRep.Nullify();
++    ++myRevision;
++  }
+ 
+   //! Exchanges the u and v parametric directions on
+   //! this BSpline surface.
+@@ -1296,6 +1300,9 @@ protected:
+   void updateVKnots();
+ 
+ private:
++  friend class GeomAdaptor_Surface;
++
++  size_t                                     myRevision      = 0;
+   NCollection_Array2<gp_Pnt>                 myPoles;
+   NCollection_Array2<double>                 myWeights;
+   NCollection_Array1<double>                 myUKnots;
+diff --git a/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.cxx b/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.cxx
+index 66d4c5e545..5a71b060e6 100644
+--- a/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.cxx
++++ b/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.cxx
+@@ -982,6 +982,18 @@ double GeomAdaptor_Surface::VPeriod() const
+ 
+ //=================================================================================================
+ 
++void GeomAdaptor_Surface::updateSplineCache(const BSplineData& theData) const
++{
++  if (mySplineRevision != theData.Surface->myRevision)
++  {
++    mySplineSpans.Clear();
++    theData.Cache.Nullify();
++    mySplineRevision = theData.Surface->myRevision;
++  }
++}
++
++//=================================================================================================
++
+ void GeomAdaptor_Surface::RebuildCache(const double theU, const double theV) const
+ {
+   if (mySurfaceType == GeomAbs_BezierSurface)
+@@ -1020,14 +1032,25 @@ void GeomAdaptor_Surface::RebuildCache(const double theU, const double theV) con
+     aU.LocateParameter(aParamU, aUKnots);
+     aV.LocateParameter(aParamV, aVKnots);
+     const auto aKey = (std::uint64_t(aU.SpanIndex) << 32) | std::uint32_t(aV.SpanIndex);
+-    auto& aSpan = mySplineSpans.TryBound(aKey, occ::handle<BSplSLib_Cache>());
+-    if (aSpan.IsNull())
++    if (mySplineSpans.Find(aKey, aBSplData.Cache))
++    {
++      return;
++    }
++
++    aBSplData.Cache = new BSplSLib_Cache(aU.Degree,
++                                        aU.IsPeriodic,
++                                        aUKnots,
++                                        aV.Degree,
++                                        aV.IsPeriodic,
++                                        aVKnots,
++                                        aBSpl->Weights());
++    aBSplData.Cache->BuildCache(theU, theV, aUKnots, aVKnots, aBSpl->Poles(), aBSpl->Weights());
++    // Bound memory on surfaces with many spans.
++    if (mySplineSpans.Extent() >= 256)
+     {
+-      aSpan = new BSplSLib_Cache(aU.Degree, aU.IsPeriodic, aUKnots,
+-                                 aV.Degree, aV.IsPeriodic, aVKnots, aBSpl->Weights());
+-      aSpan->BuildCache(theU, theV, aUKnots, aVKnots, aBSpl->Poles(), aBSpl->Weights());
++      mySplineSpans.Clear();
+     }
+-    aBSplData.Cache = aSpan;
++    mySplineSpans.Bind(aKey, aBSplData.Cache);
+   }
+ }
+ 
+@@ -1074,7 +1097,9 @@ gp_Pnt GeomAdaptor_Surface::EvalD0(const double theU, const double theV) const
+       {
+         return mySurface->EvalD0(U, V);
+       }
+-      auto& aCache = std::get<BSplineData>(mySurfaceData).Cache;
++      const auto& aBSplData = std::get<BSplineData>(mySurfaceData);
++      updateSplineCache(aBSplData);
++      auto& aCache = aBSplData.Cache;
+       if (aCache.IsNull() || !aCache->IsCacheValid(U, V))
+       {
+         RebuildCache(U, V);
+@@ -1206,6 +1231,7 @@ Geom_Surface::ResD1 GeomAdaptor_Surface::EvalD1(const double theU, const double
+       }
+       else
+       {
++        updateSplineCache(aBSplData);
+         if (aBSplData.Cache.IsNull() || !aBSplData.Cache->IsCacheValid(U, V))
+         {
+           RebuildCache(U, V);
+@@ -1392,6 +1418,7 @@ Geom_Surface::ResD2 GeomAdaptor_Surface::EvalD2(const double theU, const double
+       }
+       else
+       {
++        updateSplineCache(aBSplData);
+         if (aBSplData.Cache.IsNull() || !aBSplData.Cache->IsCacheValid(U, V))
+         {
+           RebuildCache(U, V);
+diff --git a/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.hxx b/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.hxx
+index 811bf70f40..b09e86cc78 100644
+--- a/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.hxx
++++ b/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.hxx
+@@ -371,6 +371,8 @@ private:
+   //! \param theV second parameter to identify the span for caching
+   void RebuildCache(const double theU, const double theV) const;
+ 
++  void updateSplineCache(const BSplineData& theData) const;
++
+ protected:
+   occ::handle<Geom_Surface> mySurface;
+   double                    myUFirst;
+@@ -382,6 +384,7 @@ protected:
+   GeomAbs_SurfaceType       mySurfaceType;
+   SurfaceDataVariant        mySurfaceData; ///< Surface-specific evaluation data
+   mutable NCollection_DataMap<std::uint64_t, occ::handle<BSplSLib_Cache>> mySplineSpans;
++  mutable size_t mySplineRevision = 0;
+ };
+ 
+ #endif // _GeomAdaptor_Surface_HeaderFile

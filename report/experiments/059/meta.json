@@ -1,0 +1,95 @@
+{
+  "exp": 59,
+  "title": "Scan buffered STEP slices with a re2c DFA",
+  "commit": "f145d72",
+  "hypothesis": "Replace Flex only on the bounded parallel path. Use the same Bison grammar and record storage, and preserve Flex for streams and recovery.",
+  "intuition": "Replace Flex only on the bounded parallel path. Use the same Bison grammar and record storage, and preserve Flex for streams and recovery.",
+  "prediction": "Reduce scan-and-parse time by at least 10% and matched 12-core STEP read time by at least 3%, with identical records and diagnostics.",
+  "status": "discard",
+  "metric": 10.949075934855035,
+  "resource": 1.8859100341796875,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 6.917297,
+      "read": 0.445111,
+      "transfer": 6.472186
+    },
+    {
+      "input": "voron #1",
+      "value": 17.546483,
+      "read": 6.217713,
+      "transfer": 11.328769
+    },
+    {
+      "input": "eixoy #2",
+      "value": 6.769724,
+      "read": 0.450619,
+      "transfer": 6.319105
+    },
+    {
+      "input": "voron #2",
+      "value": 17.49091,
+      "read": 6.277433,
+      "transfer": 11.213477
+    }
+  ],
+  "per_input": {
+    "eixoy": 6.843112706658278,
+    "voron": 17.518674463826592
+  },
+  "verdict": "Twelve-core reader regressed from 0.409 to 0.448 s on EixoY and from 6.02 to 6.25 s on Voron. Isolated one-core tokenization plus parsing was faster, but that probe gave Flex an extra input copy.",
+  "reflection": "Geometry, label fingerprints, ordered records and diagnostics matched after regenerating CMake\u2019s target file list. A second variant removes the re2c token copy; its phase harness also removes the extra copy from the Flex control.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.40877636068637824,
+        "transfer_s": 6.345902072352204,
+        "primary_metric": 6.7547077059733684,
+        "peak_rss_kib": 194241.9591334478
+      },
+      "voron": {
+        "read_s": 6.018937756946818,
+        "transfer_s": 11.401123234074658,
+        "primary_metric": 17.420284981978195,
+        "peak_rss_kib": 1972219.8948555407
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.44785653250678387,
+        "transfer_s": 6.395187480717825,
+        "primary_metric": 6.843112706658279,
+        "peak_rss_kib": 193888.52384811227
+      },
+      "voron": {
+        "read_s": 6.24750164231503,
+        "transfer_s": 11.270975584208005,
+        "primary_metric": 17.518674463826592,
+        "peak_rss_kib": 1961025.2072219776
+      }
+    }
+  },
+  "syntax_parsing": {
+    "control": {
+      "eixoy": {
+        "1": 0.2513599323798445,
+        "12": 0.02658226260121587
+      },
+      "voron": {
+        "1": 4.034346450834385,
+        "12": 0.4972347455759704
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "1": 0.22036785932390413,
+        "12": 0.023635217790407604
+      },
+      "voron": {
+        "1": 3.6788021503826487,
+        "12": 0.42152640021948806
+      }
+    }
+  }
+}

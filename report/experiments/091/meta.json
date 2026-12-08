@@ -1,0 +1,69 @@
+{
+  "exp": 91,
+  "title": "Avoid allocations in bounded reverse edge checks",
+  "commit": "0fd6dc0",
+  "hypothesis": "Typed iterators still materialize results. Edge checks need either the first match or enough matches to distinguish exactly two from three or more.",
+  "intuition": "Typed iterators still materialize results. Edge checks need either the first match or enough matches to distinguish exactly two from three or more.",
+  "prediction": "Save at least 0.15 s Voron read or semantic verification, with ordered diagnostics unchanged.",
+  "status": "discard",
+  "metric": 7.390709392167932,
+  "resource": 1.8372917175292969,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 3.595523,
+      "read": 0.436998,
+      "transfer": 3.158525
+    },
+    {
+      "input": "voron #1",
+      "value": 15.181276,
+      "read": 5.70758,
+      "transfer": 9.473697
+    },
+    {
+      "input": "eixoy #2",
+      "value": 3.591506,
+      "read": 0.449255,
+      "transfer": 3.142251
+    },
+    {
+      "input": "voron #2",
+      "value": 15.219401,
+      "read": 5.725753,
+      "transfer": 9.493647
+    }
+  ],
+  "per_input": {
+    "eixoy": 3.5935139387009474,
+    "voron": 15.200326547007998
+  },
+  "verdict": "Voron read 5.818 \u2192 5.717 s, below the 0.15 s gate; transfer 9.456 \u2192 9.484 s. EixoY total flat. Both imports matched.",
+  "reflection": "Removing reverse allocations alone leaves forward selection and share enumeration in every edge check. Do not add a public buffer API for this gain.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.42001987095850596,
+        "transfer_s": 3.2064344151646074,
+        "primary_metric": 3.626464712475774
+      },
+      "voron": {
+        "read_s": 5.817730349199763,
+        "transfer_s": 9.456268737114023,
+        "primary_metric": 15.273999093568259
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.443084118977424,
+        "transfer_s": 3.150377491630963,
+        "primary_metric": 3.5935139387009474
+      },
+      "voron": {
+        "read_s": 5.7166592786119415,
+        "transfer_s": 9.483666754107244,
+        "primary_metric": 15.200326547007998
+      }
+    }
+  }
+}

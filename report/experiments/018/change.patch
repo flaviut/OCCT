@@ -1,0 +1,43 @@
+commit e8f9d57e1e57740072c22f5de172a66548f649b0
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 10:58:56 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 10:58:56 2026 -0500
+
+    Parse STEP decimals with from_chars
+    
+    Use the fast locale-free parser for decimal numbers. Keep the old
+    parser for out-of-range or nonstandard input.
+
+diff --git a/src/DataExchange/TKXSBase/Interface/Interface_FileReaderData.cxx b/src/DataExchange/TKXSBase/Interface/Interface_FileReaderData.cxx
+index 6373b01de1..00682b11b3 100644
+--- a/src/DataExchange/TKXSBase/Interface/Interface_FileReaderData.cxx
++++ b/src/DataExchange/TKXSBase/Interface/Interface_FileReaderData.cxx
+@@ -35,6 +35,9 @@
+ #include <Standard_Type.hxx>
+ #include <TCollection_AsciiString.hxx>
+ 
++#include <charconv>
++#include <cstring>
++
+ IMPLEMENT_STANDARD_RTTIEXT(Interface_FileReaderData, Standard_Transient)
+ 
+ //  Stores Data from a File (Preserved in Literal form)
+@@ -301,5 +304,17 @@ void Interface_FileReaderData::Destroy() {}
+ 
+ double Interface_FileReaderData::Fastof(const char* const ligne)
+ {
++  const char* aFirst = ligne[0] == '+' ? ligne + 1 : ligne;
++  if ((*aFirst >= '0' && *aFirst <= '9') || *aFirst == '.'
++      || (*aFirst == '-' && aFirst == ligne))
++  {
++    const char* aLast = aFirst + std::strlen(aFirst);
++    double aValue;
++    const auto [anEnd, anError] = std::from_chars(aFirst, aLast, aValue);
++    if (anError == std::errc{} && anEnd == aLast)
++    {
++      return aValue;
++    }
++  }
+   return Strtod(ligne, nullptr);
+ }

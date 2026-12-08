@@ -1,0 +1,70 @@
+{
+  "exp": 68,
+  "title": "Remove the process-global record-offset cache",
+  "commit": "1ba5705",
+  "hypothesis": "Use the indexed offset directly, removing two conditional loads and shared state before exploring parallel native loading.",
+  "intuition": "Use the indexed offset directly, removing two conditional loads and shared state before exploring parallel native loading.",
+  "prediction": "Voron read improves by 2%, or stays flat while eliminating shared offset state.",
+  "status": "keep",
+  "metric": 10.61669707080617,
+  "resource": 1.8796195983886719,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 6.522026,
+      "read": 0.453254,
+      "transfer": 6.068773
+    },
+    {
+      "input": "voron #1",
+      "value": 17.168396,
+      "read": 5.934678,
+      "transfer": 11.233718
+    },
+    {
+      "input": "eixoy #2",
+      "value": 6.662508,
+      "read": 0.442375,
+      "transfer": 6.220133
+    },
+    {
+      "input": "voron #2",
+      "value": 17.029728,
+      "read": 5.826262,
+      "transfer": 11.203465
+    }
+  ],
+  "per_input": {
+    "eixoy": 6.591892778345836,
+    "voron": 17.098921430203955
+  },
+  "verdict": "Voron read 5.94 to 5.88 s; EixoY read 0.452 to 0.448 s.",
+  "reflection": "Removing process-global offset state simplifies access without a reader regression. It does not by itself make the STEP loading path thread-safe.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.45162666759614634,
+        "transfer_s": 6.245589073918888,
+        "primary_metric": 6.697239548972622
+      },
+      "voron": {
+        "read_s": 5.94242710737229,
+        "transfer_s": 11.46057639030878,
+        "primary_metric": 17.403098894699127
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.4477814626020153,
+        "transfer_s": 6.143986914602683,
+        "primary_metric": 6.591892778345836
+      },
+      "voron": {
+        "read_s": 5.880220141596401,
+        "transfer_s": 11.21858130214645,
+        "primary_metric": 17.098921430203955
+      }
+    }
+  },
+  "patch": "0021-use-direct-reader-offsets.patch"
+}

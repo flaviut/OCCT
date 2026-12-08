@@ -1,0 +1,70 @@
+{
+  "exp": 90,
+  "title": "Cache exact spline projection results across adjacent edges",
+  "commit": "c5c6654",
+  "hypothesis": "The EixoY census found 743 exact repeats in 3,882 queries, 726 within eight calls. Only 32 repeated inside one curve projection. Limit reuse to native spline MIN queries on the same revision, adaptor and settings.",
+  "intuition": "The EixoY census found 743 exact repeats in 3,882 queries, 726 within eight calls. Only 32 repeated inside one curve projection. Limit reuse to native spline MIN queries on the same revision, adaptor and settings.",
+  "prediction": "Save at least 0.25 s EixoY transfer and preserve ordered UV, distances, geometry and diagnostics.",
+  "status": "keep",
+  "metric": 7.408546851447063,
+  "resource": 1.8393745422363281,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 3.60889,
+      "read": 0.44394,
+      "transfer": 3.16495
+    },
+    {
+      "input": "voron #1",
+      "value": 15.329606,
+      "read": 5.88065,
+      "transfer": 9.448957
+    },
+    {
+      "input": "eixoy #2",
+      "value": 3.560005,
+      "read": 0.409432,
+      "transfer": 3.150573
+    },
+    {
+      "input": "voron #2",
+      "value": 15.295965,
+      "read": 5.840124,
+      "transfer": 9.455841
+    }
+  ],
+  "per_input": {
+    "eixoy": 3.5843641618075024,
+    "voron": 15.312776261664306
+  },
+  "verdict": "Confirmed: EixoY transfer 3.401 \u2192 3.158 s; end-to-end 3.819 \u2192 3.584 s. Voron total 15.588 \u2192 15.313 s in confirmation, flat in screening. Ordered extrema, geometry, XCAF and complete diagnostics matched.",
+  "reflection": "Reuse occurs across edges on one surface, not mainly within an edge. An eight-entry ring retains most repeats without substituting a local solve. Invalidate on surface revision, adaptor range, Initialize, mode change, or custom evaluator.",
+  "patch": "0029-cache-exact-spline-projections.patch",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.41810203226006926,
+        "transfer_s": 3.4008666434983894,
+        "primary_metric": 3.8190804361658843
+      },
+      "voron": {
+        "read_s": 5.997517025015435,
+        "transfer_s": 9.589812403665881,
+        "primary_metric": 15.588109505952218
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.4263370052904158,
+        "transfer_s": 3.1577533178432415,
+        "primary_metric": 3.5843641618075024
+      },
+      "voron": {
+        "read_s": 5.8603519690032275,
+        "transfer_s": 9.452398373314415,
+        "primary_metric": 15.312776261664306
+      }
+    }
+  }
+}

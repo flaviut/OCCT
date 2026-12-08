@@ -1,0 +1,43 @@
+{
+  "exp": 18,
+  "title": "Use a fast decimal parser",
+  "commit": "e8f9d57",
+  "hypothesis": "Convert valid STEP decimal tokens with from_chars and retain Strtod fallback.",
+  "intuition": "Convert valid STEP decimal tokens with from_chars and retain Strtod fallback.",
+  "prediction": "Reduce Voron read by ~10% with identical converted geometry.",
+  "status": "discard",
+  "metric": 26.97170590277823,
+  "resource": 1.7255325317382812,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 10.188397,
+      "read": 0.746307,
+      "transfer": 9.44209
+    },
+    {
+      "input": "voron #1",
+      "value": 73.801953,
+      "read": 10.002834,
+      "transfer": 63.799119
+    },
+    {
+      "input": "eixoy #2",
+      "value": 9.757758,
+      "read": 0.648413,
+      "transfer": 9.109345
+    },
+    {
+      "input": "voron #2",
+      "value": 72.128999,
+      "read": 9.642075,
+      "transfer": 62.486924
+    }
+  ],
+  "per_input": {
+    "eixoy": 9.970752846898076,
+    "voron": 72.96068115180293
+  },
+  "verdict": "Voron read stayed at 9.64\u201310.00 s; no 10% parsing improvement.",
+  "reflection": "Decimal conversion is not the controlling cost of the reader."
+}

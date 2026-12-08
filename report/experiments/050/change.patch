@@ -1,0 +1,42 @@
+commit 972d10ba2855f41373b8113a24d862c3ea0e9bd2
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 13:33:12 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 13:33:12 2026 -0500
+
+    Append STEP arguments through the tail
+    
+    The first and last pointers are either both empty or both populated.
+    Use the tail alone on the hot append path.
+
+diff --git a/src/DataExchange/TKDESTEP/StepFile/StepFile_ReadData.cxx b/src/DataExchange/TKDESTEP/StepFile/StepFile_ReadData.cxx
+index a147371e67..7fbb8c4e22 100644
+--- a/src/DataExchange/TKDESTEP/StepFile/StepFile_ReadData.cxx
++++ b/src/DataExchange/TKDESTEP/StepFile/StepFile_ReadData.cxx
+@@ -286,22 +286,15 @@ void StepFile_ReadData::CreateNewArg()
+     myErrorArg = true;
+   }
+ 
+-  if (myCurRec->myFirst == nullptr)
++  if (myCurRec->myLast != nullptr)
+   {
+-    myCurRec->myFirst = aNewArg;
+-    myCurRec->myLast  = aNewArg;
+-  }
+-  else if (myCurRec->myLast == nullptr)
+-  {
+-    myCurRec->myFirst->myNext = aNewArg;
+-    myCurRec->myLast          = aNewArg;
++    myCurRec->myLast->myNext = aNewArg;
+   }
+   else
+   {
+-    Argument* aNextArg = myCurRec->myLast;
+-    aNextArg->myNext   = aNewArg;
+-    myCurRec->myLast   = aNewArg;
++    myCurRec->myFirst = aNewArg;
+   }
++  myCurRec->myLast = aNewArg;
+   aNewArg->myNext = nullptr;
+ }
+ 

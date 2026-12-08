@@ -1,0 +1,255 @@
+commit cb4898e481f4366aee411f4bf1e0bbd44071bd19
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 09:40:41 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 10:32:36 2026 -0500
+
+    Refine bracketed curve extrema without a swarm
+    
+    The checker splits at knots and samples each smooth interval for
+    local minima before Brent refinement. Remove the redundant particle
+    swarm search and keep the interval refinement.
+
+diff --git a/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx b/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
+index 50aa69249f..ff53c089fc 100644
+--- a/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
++++ b/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
+@@ -44,13 +44,10 @@
+ #include <gp_Lin.hxx>
+ #include <gp_Lin2d.hxx>
+ #include <gp_XYZ.hxx>
+-#include <math_MultipleVarFunction.hxx>
+ #include <MathOpt_Brent.hxx>
+ #include <MathUtils_FunctorScalar.hxx>
+ #include <MathUtils_Domain.hxx>
+ #include <MathUtils_Bracket.hxx>
+-#include <math_PSO.hxx>
+-#include <math_PSOParticlesPool.hxx>
+ #include <math_TrigonometricFunctionRoots.hxx>
+ #include <OSD_Parallel.hxx>
+ #include <Precision.hxx>
+@@ -1207,7 +1204,7 @@ bool BSplineResidual::Value(double theParameter, gp_Vec& theResidual) const
+   return true;
+ }
+ 
+-class GeomLib_CheckCurveOnSurface_TargetFunc : public math_MultipleVarFunction
++class GeomLib_CheckCurveOnSurface_TargetFunc
+ {
+ public:
+   GeomLib_CheckCurveOnSurface_TargetFunc(const Adaptor3d_Curve& theC3D,
+@@ -1216,13 +1213,6 @@ public:
+                                          const double           theFirst,
+                                          const double           theLast);
+ 
+-  // returns the number of parameters of the function
+-  // (the function is one-dimension).
+-  int NbVariables() const override;
+-
+-  // Evaluates a normalized interval coordinate.
+-  bool Value(const math_Vector& theX, double& theFVal) override;
+-
+   // returns value of the one-dimension-function when parameter
+   // is equal to theX
+   bool Value(const double theX, double& theFVal) const;
+@@ -1246,13 +1236,6 @@ private:
+ 
+ //==================================================================================================
+ 
+-int GeomLib_CheckCurveOnSurface_TargetFunc::NbVariables() const
+-{
+-  return 1;
+-}
+-
+-//==================================================================================================
+-
+ bool GeomLib_CheckCurveOnSurface_TargetFunc::ElementaryMaximum(double& theBestValue,
+                                                                double& theBestParameter) const
+ {
+@@ -1381,13 +1364,6 @@ bool GeomLib_CheckCurveOnSurface_TargetFunc::ElementaryMaximum(double& theBestVa
+ 
+ //==================================================================================================
+ 
+-bool GeomLib_CheckCurveOnSurface_TargetFunc::Value(const math_Vector& theX, double& theFVal)
+-{
+-  return Value(myDomain.Lerp(theX(1)), theFVal);
+-}
+-
+-//==================================================================================================
+-
+ bool GeomLib_CheckCurveOnSurface_TargetFunc::Value(const double theX, double& theFVal) const
+ {
+   if (!(myDomain.Min <= theX && theX <= myDomain.Max))
+@@ -1445,14 +1421,12 @@ GeomLib_CheckCurveOnSurface_TargetFunc::GeomLib_CheckCurveOnSurface_TargetFunc(
+ 
+ bool MinComputing(GeomLib_CheckCurveOnSurface_TargetFunc& theFunction,
+                   const double                            theEpsilon,
+-                  const int                               theNbParticles,
+                   const int                               theNbControlPoints,
+                   std::optional<double>                   theSquareDistanceLimit,
+                   double&                                 theBestValue,
+                   double&                                 theBestParameter)
+ {
+   const MathUtils::Domain1D& aDomain = theFunction.Domain();
+-  math_Vector                anOutputParam(1, 1);
+   theBestParameter = aDomain.Min;
+   theBestValue     = RealLast();
+ 
+@@ -1466,14 +1440,7 @@ bool MinComputing(GeomLib_CheckCurveOnSurface_TargetFunc& theFunction,
+     return false;
+   }
+ 
+-  math_Vector aStepPar(1, 1), aNormalizedInf(1, 1), aNormalizedSup(1, 1);
+-  aStepPar(1)       = theEpsilon;
+-  aNormalizedInf(1) = 0.0;
+-  aNormalizedSup(1) = 1.0;
+-
+-  math_PSOParticlesPool aParticles(theNbParticles, 1);
+-
+-  // Sample the interval before global and local searches.
++  // Sample the interval and refine each bracket rather than running a separate swarm.
+   NCollection_LinearVector<std::pair<double, double>> aBrackets(theNbControlPoints);
+   std::array<double, 2>                               aPreviousValues{};
+ 
+@@ -1508,32 +1475,13 @@ bool MinComputing(GeomLib_CheckCurveOnSurface_TargetFunc& theFunction,
+     {
+       aBrackets.Append(std::make_pair(double(aCount - 1) / (theNbControlPoints - 1), 1.0));
+     }
+-    aPreviousValues[0]      = aPreviousValues[1];
+-    aPreviousValues[1]      = aVal;
+-    PSO_Particle* aParticle = aParticles.GetWorstParticle();
+-
+-    if (aVal > aParticle->BestDistance)
++    aPreviousValues[0] = aPreviousValues[1];
++    aPreviousValues[1] = aVal;
++    if (aVal < theBestValue)
+     {
+-      continue;
++      theBestValue = aVal;
++      theBestParameter = aPrm;
+     }
+-
+-    aParticle->Position[0]     = aNormalizedParam;
+-    aParticle->BestPosition[0] = aNormalizedParam;
+-    aParticle->Distance        = aVal;
+-    aParticle->BestDistance    = aVal;
+-  }
+-
+-  math_PSO aPSO(&theFunction, aNormalizedInf, aNormalizedSup, aStepPar);
+-  aPSO.Perform(aParticles, theNbParticles, theBestValue, anOutputParam);
+-
+-  if (theFunction.HasFailed() || !std::isfinite(theBestValue) || theBestValue > 0.0)
+-  {
+-    return false;
+-  }
+-  theBestParameter = aDomain.Lerp(anOutputParam(1));
+-  if (theSquareDistanceLimit && -theBestValue > *theSquareDistanceLimit)
+-  {
+-    return true;
+   }
+   // Refine distinct local minima before comparing their values.
+   for (const auto& [aFirst, aLast] : aBrackets)
+@@ -1623,7 +1571,6 @@ public:
+                                     const Array1OfHCurve&             theCurveOnSurfaceArray,
+                                     const NCollection_Array1<double>& theIntervalsArr,
+                                     const double                      theEpsilonRange,
+-                                    const int                         theNbParticles,
+                                     const int                         theNbControlPoints,
+                                     std::optional<double>             theSquareDistanceLimit);
+ 
+@@ -1639,7 +1586,6 @@ private:
+ 
+   const NCollection_Array1<double>& mySubIntervals;
+   const double                      myEpsilonRange;
+-  const int                         myNbParticles;
+   const int                         myNbControlPoints;     // Samples used to locate local minima.
+   const std::optional<double>       mySquareDistanceLimit; // Optional squared distance bound.
+   // Each worker reuses coefficients while the geometry stays unchanged.
+@@ -1655,14 +1601,12 @@ GeomLib_CheckCurveOnSurface_Local::GeomLib_CheckCurveOnSurface_Local(
+   const Array1OfHCurve&             theCurveOnSurfaceArray,
+   const NCollection_Array1<double>& theIntervalsArr,
+   const double                      theEpsilonRange,
+-  const int                         theNbParticles,
+   const int                         theNbControlPoints,
+   std::optional<double>             theSquareDistanceLimit)
+     : myCurveArray(theCurveArray),
+       myCurveOnSurfaceArray(theCurveOnSurfaceArray),
+       mySubIntervals(theIntervalsArr),
+       myEpsilonRange(theEpsilonRange),
+-      myNbParticles(theNbParticles),
+       myNbControlPoints(theNbControlPoints),
+       mySquareDistanceLimit(theSquareDistanceLimit),
+       myResiduals(theCurveArray.Lower(), theCurveArray.Upper()),
+@@ -1692,7 +1636,6 @@ bool GeomLib_CheckCurveOnSurface_Local::operator()(int theThreadIndex, int theEl
+   double aMinDist = RealLast(), aPar = 0.0;
+   if (!MinComputing(aFunc,
+                     myEpsilonRange,
+-                    myNbParticles,
+                     myNbControlPoints,
+                     mySquareDistanceLimit,
+                     aMinDist,
+@@ -1736,13 +1679,12 @@ void FillSubIntervals(const occ::handle<Adaptor3d_Curve>&          theCurve3d,
+                       const occ::handle<Adaptor3d_CurveOnSurface>& theCurveOnSurface,
+                       double                                       theFirst,
+                       double                                       theLast,
+-                      int&                                         theNbParticles,
+                       int&                                         theNbControlPoints,
+                       NCollection_LinearVector<double>&            theSubIntervals)
+ {
+   const double                     aBounds[2] = {theFirst, theLast};
+   const NCollection_Array1<double> aBoundKnots(aBounds[0], 1, 2);
+-  theNbParticles = 3;
++  int aMaxDegree = 3;
+   const occ::handle<Geom_BSplineCurve> aCurve3d =
+     theCurve3d->GetType() == GeomAbs_BSplineCurve ? theCurve3d->BSpline() : nullptr;
+   const occ::handle<Geom2d_BSplineCurve> aCurve2d =
+@@ -1757,7 +1699,7 @@ void FillSubIntervals(const occ::handle<Adaptor3d_Curve>&          theCurve3d,
+     {
+       return aBoundKnots;
+     }
+-    theNbParticles = std::max(theNbParticles, theCurve->Degree());
++    aMaxDegree = std::max(aMaxDegree, theCurve->Degree());
+     if (!theCurve->IsPeriodic())
+     {
+       return theCurve->Knots();
+@@ -1798,7 +1740,7 @@ void FillSubIntervals(const occ::handle<Adaptor3d_Curve>&          theCurve3d,
+     }
+   }
+   theSubIntervals.Append(theLast);
+-  theNbControlPoints                = 3 * theNbParticles;
++  theNbControlPoints                = 3 * aMaxDegree;
+   const Adaptor3d_Surface& aSurface = *theCurveOnSurface->GetSurface();
+   if (aSurface.GetType() == GeomAbs_BSplineSurface || aSurface.GetType() == GeomAbs_BezierSurface)
+   {
+@@ -1825,7 +1767,7 @@ void FillSubIntervals(const occ::handle<Adaptor3d_Curve>&          theCurve3d,
+       aDegree = (aDirection.X() == 0.0 ? 0 : aUDegree) + (aDirection.Y() == 0.0 ? 0 : aVDegree);
+     }
+     // Resolve local extrema of the composed spline.
+-    theNbControlPoints = 3 * std::max(theNbParticles, aDegree);
++    theNbControlPoints = 3 * std::max(aMaxDegree, aDegree);
+   }
+   if (aSurface.GetType() == GeomAbs_BSplineSurface)
+   {
+@@ -1945,7 +1887,6 @@ void GeomLib_CheckCurveOnSurface::perform(
+ 
+   const double anEpsilonRange = 1.e-3;
+ 
+-  int aNbParticles     = 3;
+   int aNbControlPoints = 0;
+ 
+   try
+@@ -1957,7 +1898,6 @@ void GeomLib_CheckCurveOnSurface::perform(
+                      theCurveOnSurface,
+                      myCurve->FirstParameter(),
+                      myCurve->LastParameter(),
+-                     aNbParticles,
+                      aNbControlPoints,
+                      anIntervalValues);
+     const NCollection_Array1<double> anIntervals     = anIntervalValues.ToArray1();
+@@ -1980,7 +1920,6 @@ void GeomLib_CheckCurveOnSurface::perform(
+                                             aCurveOnSurfaceArray,
+                                             anIntervals,
+                                             anEpsilonRange,
+-                                            aNbParticles,
+                                             aNbControlPoints,
+                                             aSquareDistanceLimit);
+     if (aNbThreads > 1)

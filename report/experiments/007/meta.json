@@ -1,0 +1,44 @@
+{
+  "exp": 7,
+  "title": "Memoize all visited spline patches",
+  "commit": "3461733",
+  "hypothesis": "Replace the one-patch surface cache with a sparse span-pair index.",
+  "intuition": "Replace the one-patch surface cache with a sparse span-pair index.",
+  "prediction": "Remove most repeat coefficient derivations on EixoY, reducing total time by 12-20%. Voron should not regress.",
+  "status": "keep",
+  "metric": 32.368826624237705,
+  "resource": 1.7253990173339844,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 10.911254,
+      "read": 0.672361,
+      "transfer": 10.238893
+    },
+    {
+      "input": "voron #1",
+      "value": 97.156649,
+      "read": 9.788054,
+      "transfer": 87.368594
+    },
+    {
+      "input": "eixoy #2",
+      "value": 10.724482,
+      "read": 0.661003,
+      "transfer": 10.06348
+    },
+    {
+      "input": "voron #2",
+      "value": 96.557121,
+      "read": 9.791115,
+      "transfer": 86.766006
+    }
+  ],
+  "per_input": {
+    "eixoy": 10.81746491191111,
+    "voron": 96.85642112657025
+  },
+  "verdict": "EixoY 24.8% faster and Voron within 1% of the initial baseline; fingerprints match.",
+  "reflection": "The grid sweeps through more than two spans. Retaining span coefficients eliminates repeated spline work, unlike the two-entry cache.",
+  "patch": "patches/0001-cache-spline-spans.patch"
+}

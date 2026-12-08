@@ -1,0 +1,44 @@
+{
+  "exp": 43,
+  "title": "Scale independent solids across 12 physical cores",
+  "commit": "0bc6171",
+  "hypothesis": "Allow up to twelve simultaneous solid transfers; compare six and twelve workers under the same twelve-physical-core affinity.",
+  "intuition": "Allow up to twelve simultaneous solid transfers; compare six and twelve workers under the same twelve-physical-core affinity.",
+  "prediction": "Cut Voron time by at least 10% versus the six-worker cap, without regressing EixoY.",
+  "status": "keep",
+  "metric": 12.642117044262545,
+  "resource": 1.8797760009765625,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 7.320515,
+      "read": 0.690283,
+      "transfer": 6.630231
+    },
+    {
+      "input": "voron #1",
+      "value": 21.839592,
+      "read": 10.117751,
+      "transfer": 11.721842
+    },
+    {
+      "input": "eixoy #2",
+      "value": 7.273285,
+      "read": 0.676769,
+      "transfer": 6.596515
+    },
+    {
+      "input": "voron #2",
+      "value": 21.966581,
+      "read": 9.819213,
+      "transfer": 12.147368
+    }
+  ],
+  "per_input": {
+    "eixoy": 7.296861787218872,
+    "voron": 21.90299446822174
+  },
+  "verdict": "Twelve-core ABBA: EixoY 7.35 to 7.30 s; Voron 23.42 to 21.90 s with twelve rather than six workers.",
+  "reflection": "Voron was 6.5% faster, below the predicted 10%, but the cap increase is one line and both input checks passed. The unrelated Zipios unit test overlapped the last control; the first control alone gives a 5.6% reduction.",
+  "patch": "patches/0013-use-twelve-solid-workers.patch"
+}

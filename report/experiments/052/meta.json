@@ -1,0 +1,73 @@
+{
+  "exp": 52,
+  "title": "Preserve lexer text and fallback diagnostics across slices",
+  "commit": "8497717",
+  "hypothesis": "Use the original scanner quote-termination rule, and let only the serial fallback report parser errors.",
+  "intuition": "Use the original scanner quote-termination rule, and let only the serial fallback report parser errors.",
+  "prediction": "Keep the Voron reader gain while preserving the serial record and diagnostic streams.",
+  "status": "discard",
+  "metric": 11.038228032272267,
+  "resource": 2.265045166015625,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 7.000566,
+      "read": 0.506091,
+      "transfer": 6.494475
+    },
+    {
+      "input": "voron #1",
+      "value": 17.411613,
+      "read": 6.065587,
+      "transfer": 11.346026
+    },
+    {
+      "input": "eixoy #2",
+      "value": 6.96219,
+      "read": 0.437262,
+      "transfer": 6.524929
+    },
+    {
+      "input": "voron #2",
+      "value": 17.493609,
+      "read": 6.069798,
+      "transfer": 11.42381
+    }
+  ],
+  "per_input": {
+    "eixoy": 6.981351631277427,
+    "voron": 17.452562845648686
+  },
+  "verdict": "Voron read fell from 9.91 to 6.07 s and total from 21.34 to 17.45 s.",
+  "reflection": "Both outputs matched. Superseded by the no-copy parser because Voron peak RSS rose by roughly 0.4 GiB.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.6827739747676386,
+        "transfer_s": 6.475503659033018,
+        "primary_metric": 7.158309340841592,
+        "peak_rss_kib": 196641.47590983953
+      },
+      "voron": {
+        "read_s": 9.908135680467037,
+        "transfer_s": 11.43024649189754,
+        "primary_metric": 21.33845302128999,
+        "peak_rss_kib": 1954837.5595286684
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.4704193478610334,
+        "transfer_s": 6.509684191055277,
+        "primary_metric": 6.981351631277428,
+        "peak_rss_kib": 238451.50064530942
+      },
+      "voron": {
+        "read_s": 6.067692134693882,
+        "transfer_s": 11.38485157035699,
+        "primary_metric": 17.452562845648686,
+        "peak_rss_kib": 2374835.9882737165
+      }
+    }
+  }
+}

@@ -1,0 +1,39 @@
+commit 57bd9669b42db8ab84a681e53b2f33e928424f1f
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 11:02:50 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 11:02:50 2026 -0500
+
+    Reuse surfaces with no location transform
+    
+    Same-parameter checks can read the existing surface when the
+    location is identity instead of copying it for each edge.
+
+diff --git a/src/ModelingAlgorithms/TKShHealing/ShapeAnalysis/ShapeAnalysis_Edge.cxx b/src/ModelingAlgorithms/TKShHealing/ShapeAnalysis/ShapeAnalysis_Edge.cxx
+index f08d661b33..ddc1e6997e 100644
+--- a/src/ModelingAlgorithms/TKShHealing/ShapeAnalysis/ShapeAnalysis_Edge.cxx
++++ b/src/ModelingAlgorithms/TKShHealing/ShapeAnalysis/ShapeAnalysis_Edge.cxx
+@@ -809,8 +809,8 @@ bool ShapeAnalysis_Edge::CheckSameParameter(const TopoDS_Edge& edge,
+     IsPCurveFound = true;
+ 
+     // Apply transformations for the surface
+-    occ::handle<Geom_Surface> aST =
+-      occ::down_cast<Geom_Surface>(aS->Transformed(aLoc.Transformation()));
++    const occ::handle<Geom_Surface> aST =
++      aLoc.IsIdentity() ? aS : occ::down_cast<Geom_Surface>(aS->Transformed(aLoc.Transformation()));
+ 
+     // Compute deviation between curves
+     occ::handle<Geom2dAdaptor_Curve> GHPC = new Geom2dAdaptor_Curve(aPC, f, l);
+@@ -839,8 +839,10 @@ bool ShapeAnalysis_Edge::CheckSameParameter(const TopoDS_Edge& edge,
+     {
+       occ::handle<Geom2dAdaptor_Curve> GHPC = new Geom2dAdaptor_Curve(aPC, aFirst, aLast);
+ 
+-      occ::handle<Geom_Surface> aST =
+-        occ::down_cast<Geom_Surface>(aFaceSurf->Transformed(aFaceLoc.Transformation()));
++      const occ::handle<Geom_Surface> aST =
++        aFaceLoc.IsIdentity()
++          ? aFaceSurf
++          : occ::down_cast<Geom_Surface>(aFaceSurf->Transformed(aFaceLoc.Transformation()));
+       occ::handle<GeomAdaptor_Surface> GAHS = new GeomAdaptor_Surface(aST);
+ 
+       occ::handle<Adaptor3d_CurveOnSurface> ACS = new Adaptor3d_CurveOnSurface(GHPC, GAHS);

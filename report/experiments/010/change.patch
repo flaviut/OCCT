@@ -1,0 +1,55 @@
+commit 0a9d7e720d5f5a2de80b43fc4e3e3758bd1bc3ff
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 09:35:51 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 09:35:51 2026 -0500
+
+    Project in-plane lines directly to 2D
+    
+    The generic plane projector builds a trimmed 3D curve even when a
+    line keeps its parameterization. Construct its 2D line directly.
+
+diff --git a/src/ModelingData/TKBRep/BRep/BRep_Tool.cxx b/src/ModelingData/TKBRep/BRep/BRep_Tool.cxx
+index 90b7e3226b..f087d8ff7e 100644
+--- a/src/ModelingData/TKBRep/BRep/BRep_Tool.cxx
++++ b/src/ModelingData/TKBRep/BRep/BRep_Tool.cxx
+@@ -37,8 +37,10 @@
+ #include <BRep_TVertex.hxx>
+ #include <ElSLib.hxx>
+ #include <Geom2d_Curve.hxx>
++#include <Geom2d_Line.hxx>
+ #include <Geom2d_TrimmedCurve.hxx>
+ #include <Geom_Curve.hxx>
++#include <Geom_Line.hxx>
+ #include <Geom_OffsetSurface.hxx>
+ #include <Geom_Plane.hxx>
+ #include <Geom_RectangularTrimmedSurface.hxx>
+@@ -473,6 +475,28 @@ occ::handle<Geom2d_Curve> BRep_Tool::CurveOnPlane(const TopoDS_Edge&
+     return nullPCurve;
+   }
+ 
++  if (C3D->DynamicType() == STANDARD_TYPE(Geom_Line) && l - f > Precision::PConfusion())
++  {
++    const auto& aLine = static_cast<const Geom_Line&>(*C3D).Lin();
++    const auto& anAxes = GP->Position();
++    const gp_Dir& aNormal = anAxes.Direction();
++    const double aNormalSq = aNormal.Dot(aNormal);
++    gp_Vec aDirection(aLine.Direction());
++    aDirection -= (aDirection.Dot(aNormal) / aNormalSq) * aNormal;
++    if (std::abs(aDirection.Magnitude() - 1.0) < Precision::Confusion())
++    {
++      // The projection preserves the line's parameter without re-fitting it.
++      const double anOffset = gp_Vec(aLine.Location(), GP->Location()).Dot(aNormal) / aNormalSq;
++      const gp_Pnt aPoint(aLine.Location().XYZ() + anOffset * aNormal.XYZ());
++      const gp_Vec aDelta(GP->Location(), aPoint);
++      const gp_Dir aProjectedDir(aDirection);
++      return new Geom2d_Line(gp_Pnt2d(aDelta.Dot(anAxes.XDirection()),
++                                     aDelta.Dot(anAxes.YDirection())),
++                             gp_Dir2d(aProjectedDir.Dot(anAxes.XDirection()),
++                                      aProjectedDir.Dot(anAxes.YDirection())));
++    }
++  }
++
+   const occ::handle<Geom_TrimmedCurve> aTrimmedCurve =
+     new Geom_TrimmedCurve(C3D, f, l, true, false);
+   const occ::handle<Geom_Curve> aProjected = GeomProjLib::ProjectOnPlane(

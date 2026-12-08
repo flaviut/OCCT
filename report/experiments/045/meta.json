@@ -1,0 +1,43 @@
+{
+  "exp": 45,
+  "title": "Allocate replacement topology only after the first change",
+  "commit": "f898924",
+  "hypothesis": "Avoid the eager reconstruction exposed by the post-parallel Voron profile, without the temporary buffer and second full traversal used in 12.",
+  "intuition": "Avoid the eager reconstruction exposed by the post-parallel Voron profile, without the temporary buffer and second full traversal used in 12.",
+  "prediction": "Improve Voron by at least 3% without changing either import.",
+  "status": "discard",
+  "metric": 12.770167098813388,
+  "resource": 1.8856964111328125,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 7.414936,
+      "read": 0.6847,
+      "transfer": 6.730236
+    },
+    {
+      "input": "voron #1",
+      "value": 21.606811,
+      "read": 9.951808,
+      "transfer": 11.655003
+    },
+    {
+      "input": "eixoy #2",
+      "value": 7.386411,
+      "read": 0.725313,
+      "transfer": 6.661099
+    },
+    {
+      "input": "voron #2",
+      "value": 22.472675,
+      "read": 10.609694,
+      "transfer": 11.862981
+    }
+  ],
+  "per_input": {
+    "eixoy": 7.400659756717369,
+    "voron": 22.03549049577579
+  },
+  "verdict": "Lazy prefix replay preserved both models, but did not improve total latency repeatably.",
+  "reflection": "Topology reconstruction is visible in CPU samples, but the eliminated copies are not on enough of the wall-clock critical path."
+}

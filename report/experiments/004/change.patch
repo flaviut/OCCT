@@ -1,0 +1,61 @@
+commit 2472d402b05cc91d08b6046f5f56b05b8278dcad
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 00:50:01 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 00:50:01 2026 -0500
+
+    Index wire edges during pair checks
+    
+    Non-adjacent edge checks repeatedly index the same linked sequence.
+    Snapshot its order until a possible intersection can change it.
+
+diff --git a/src/ModelingAlgorithms/TKShHealing/ShapeFix/ShapeFix_IntersectionTool.cxx b/src/ModelingAlgorithms/TKShHealing/ShapeFix/ShapeFix_IntersectionTool.cxx
+index 5d67f6bd63..dbae627b8a 100644
+--- a/src/ModelingAlgorithms/TKShHealing/ShapeFix/ShapeFix_IntersectionTool.cxx
++++ b/src/ModelingAlgorithms/TKShHealing/ShapeFix/ShapeFix_IntersectionTool.cxx
+@@ -37,6 +37,7 @@
+ #include <IntRes2d_IntersectionPoint.hxx>
+ #include <IntRes2d_IntersectionSegment.hxx>
+ #include <IntRes2d_Position.hxx>
++#include <NCollection_LocalArray.hxx>
+ #include <NCollection_Sequence.hxx>
+ #include <ShapeAnalysis_Edge.hxx>
+ #include <ShapeAnalysis_Surface.hxx>
+@@ -1071,6 +1072,8 @@ bool ShapeFix_IntersectionTool::FixSelfIntersectWire(occ::handle<ShapeExtend_Wir
+   NbCut           = 0;
+   int  nbReplaced = 0;
+   bool isDone     = false;
++  NCollection_LocalArray<TopoDS_Edge, 16> anEdges;
++  bool toRefreshEdges = true;
+   for (int num1 = 1; num1 < sewd->NbEdges() && NbSplit < 30; num1++)
+   {
+     // for each edge from first wire
+@@ -1081,8 +1084,17 @@ bool ShapeFix_IntersectionTool::FixSelfIntersectWire(occ::handle<ShapeExtend_Wir
+       {
+         continue;
+       }
+-      TopoDS_Edge edge1 = sewd->Edge(num1);
+-      TopoDS_Edge edge2 = sewd->Edge(num2);
++      if (toRefreshEdges)
++      {
++        anEdges.Allocate(sewd->NbEdges());
++        for (int i = 1; i <= sewd->NbEdges(); ++i)
++        {
++          anEdges[i - 1] = sewd->Edge(i);
++        }
++        toRefreshEdges = false;
++      }
++      TopoDS_Edge edge1 = anEdges[num1 - 1];
++      TopoDS_Edge edge2 = anEdges[num2 - 1];
+       if (edge1.IsSame(edge2))
+       {
+         continue;
+@@ -1099,6 +1111,8 @@ bool ShapeFix_IntersectionTool::FixSelfIntersectWire(occ::handle<ShapeExtend_Wir
+       Bnd_Box2d B2 = boxes.Find(edge2);
+       if (!B1.IsOut(B2))
+       {
++        // Repairs below may replace, split, or remove wire edges.
++        toRefreshEdges = true;
+         // intersection is possible...
+         double                    a1, b1, a2, b2;
+         occ::handle<Geom2d_Curve> Crv1, Crv2;

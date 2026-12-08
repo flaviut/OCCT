@@ -1,0 +1,65 @@
+{
+  "exp": 24,
+  "title": "Decode plain STEP strings without Unicode",
+  "commit": "9ab0dde",
+  "hypothesis": "Bypass UTF-16 conversion for printable ASCII without directives.",
+  "intuition": "Bypass UTF-16 conversion for printable ASCII without directives.",
+  "prediction": "Reduce Voron read time by at least 3% while preserving names.",
+  "status": "discard",
+  "metric": 31.01621402444176,
+  "resource": 1.7259330749511719,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 12.5718,
+      "read": 0.732396,
+      "transfer": 11.839404
+    },
+    {
+      "input": "voron #1",
+      "value": 76.165735,
+      "read": 11.563601,
+      "transfer": 64.602134
+    },
+    {
+      "input": "eixoy #2",
+      "value": 12.730119,
+      "read": 0.795627,
+      "transfer": 11.934492
+    },
+    {
+      "input": "voron #2",
+      "value": 75.921639,
+      "read": 11.625326,
+      "transfer": 64.296313
+    }
+  ],
+  "per_input": {
+    "eixoy": 12.65071183942627,
+    "voron": 76.04358905811628
+  },
+  "verdict": "Read improved 1.4% on Voron, but total changed less than 1%; EixoY flat.",
+  "reflection": "Most STEP entity names are already empty or short; this is not a reader bottleneck.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.7825521936599501,
+        "primary_metric": 12.651618523876698
+      },
+      "voron": {
+        "read_s": 11.756244238624042,
+        "primary_metric": 76.53533086814898
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.7633570804623483,
+        "primary_metric": 12.65071183942627
+      },
+      "voron": {
+        "read_s": 11.59442242455078,
+        "primary_metric": 76.0435890581163
+      }
+    }
+  }
+}

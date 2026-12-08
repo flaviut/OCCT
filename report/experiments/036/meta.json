@@ -1,0 +1,44 @@
+{
+  "exp": 36,
+  "title": "Guard automatic parallelism by exact spline types",
+  "commit": "2e4d17e",
+  "hypothesis": "Reject derived spline objects as well as installed evaluation representations before starting automatic workers.",
+  "intuition": "Reject derived spline objects as well as installed evaluation representations before starting automatic workers.",
+  "prediction": "Preserve the parallel gain and pass the same correctness checks on both inputs.",
+  "status": "keep",
+  "metric": 23.710489807382512,
+  "resource": 1.7354202270507812,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 9.543543,
+      "read": 0.752918,
+      "transfer": 8.790625
+    },
+    {
+      "input": "voron #1",
+      "value": 58.691189,
+      "read": 10.179781,
+      "transfer": 48.511408
+    },
+    {
+      "input": "eixoy #2",
+      "value": 9.503481,
+      "read": 0.745814,
+      "transfer": 8.757667
+    },
+    {
+      "input": "voron #2",
+      "value": 59.374074,
+      "read": 10.1471,
+      "transfer": 49.226975
+    }
+  ],
+  "per_input": {
+    "eixoy": 9.523490934168153,
+    "voron": 59.031644046511104
+  },
+  "verdict": "Guarded build: 9.52 s EixoY and 59.03 s Voron, versus 9.98 and 67.88 s for the same-affinity control. All 147 focused tests passed; output geometry and XCAF metadata matched.",
+  "reflection": "Keep bounded parallelism for native splines only. Shallow copies isolate adaptor caches while reading shared geometry.",
+  "patch": "0011-parallelize-native-spline-checks.patch"
+}

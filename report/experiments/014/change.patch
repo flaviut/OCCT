@@ -1,0 +1,64 @@
+commit 0247aa1794b611acc24fda0fa324f159cc95f617
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 10:00:53 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 10:00:53 2026 -0500
+
+    Invalidate spline spans after assignment
+    
+    Copy assignment can replace a surface with one at the same revision.
+    Advance the destination revision so existing adaptors rebuild.
+
+diff --git a/src/ModelingData/TKG3d/Geom/Geom_BSplineSurface.hxx b/src/ModelingData/TKG3d/Geom/Geom_BSplineSurface.hxx
+index ba40bf2074..942957649a 100644
+--- a/src/ModelingData/TKG3d/Geom/Geom_BSplineSurface.hxx
++++ b/src/ModelingData/TKG3d/Geom/Geom_BSplineSurface.hxx
+@@ -240,7 +240,7 @@ public:
+   void ClearEvalRepresentation()
+   {
+     myEvalRep.Nullify();
+-    ++myRevision;
++    ++myRevision.Value;
+   }
+ 
+   //! Exchanges the u and v parametric directions on
+@@ -1302,7 +1302,19 @@ protected:
+ private:
+   friend class GeomAdaptor_Surface;
+ 
+-  size_t                                     myRevision      = 0;
++  struct Revision
++  {
++    size_t Value = 0;
++
++    // Assignment replaces the geometry, not its revision history.
++    Revision& operator=(const Revision&)
++    {
++      ++Value;
++      return *this;
++    }
++  };
++
++  Revision                                   myRevision;
+   NCollection_Array2<gp_Pnt>                 myPoles;
+   NCollection_Array2<double>                 myWeights;
+   NCollection_Array1<double>                 myUKnots;
+diff --git a/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.cxx b/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.cxx
+index 9434b07a09..bad3f0a19b 100644
+--- a/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.cxx
++++ b/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.cxx
+@@ -982,11 +982,12 @@ double GeomAdaptor_Surface::VPeriod() const
+ 
+ void GeomAdaptor_Surface::updateSplineCache(const BSplineData& theData) const
+ {
+-  if (mySplineRevision != theData.Surface->myRevision)
++  const size_t aRevision = theData.Surface->myRevision.Value;
++  if (mySplineRevision != aRevision)
+   {
+     mySplineSpans.Clear();
+     theData.Cache.Nullify();
+-    mySplineRevision = theData.Surface->myRevision;
++    mySplineRevision = aRevision;
+   }
+ }
+ 

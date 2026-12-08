@@ -1,0 +1,69 @@
+{
+  "exp": 61,
+  "title": "Stream outgoing references into the sharing graph",
+  "commit": "ab4463b",
+  "hypothesis": "Reuse the iterator and known model entity number, and traverse each share sequence by its nodes rather than by index.",
+  "intuition": "Reuse the iterator and known model entity number, and traverse each share sequence by its nodes rather than by index.",
+  "prediction": "Reduce matched Voron reader time by at least 3% with identical graph order and diagnostic output.",
+  "status": "superseded",
+  "metric": 11.076510705643924,
+  "resource": 1.8901023864746094,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 7.251435,
+      "read": 0.548111,
+      "transfer": 6.703324
+    },
+    {
+      "input": "voron #1",
+      "value": 17.160792,
+      "read": 5.711004,
+      "transfer": 11.449788
+    },
+    {
+      "input": "eixoy #2",
+      "value": 7.078228,
+      "read": 0.428346,
+      "transfer": 6.649882
+    },
+    {
+      "input": "voron #2",
+      "value": 17.08937,
+      "read": 5.764207,
+      "transfer": 11.325163
+    }
+  ],
+  "per_input": {
+    "eixoy": 7.164308079443541,
+    "voron": 17.125043765813857
+  },
+  "verdict": "Voron read 6.23 to 5.74 s; total 17.75 to 17.13 s. EixoY total 7.10 to 7.16 s.",
+  "reflection": "Reusing iterator state across entities changes behavior for custom modules. Experiment 65 retains the direct traversal with a fresh iterator, and the exported patch combines both changes.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.44720673018191487,
+        "transfer_s": 6.6567324197362785,
+        "primary_metric": 7.104228184436646
+      },
+      "voron": {
+        "read_s": 6.234598351301389,
+        "transfer_s": 11.510496956031526,
+        "primary_metric": 17.745122021407628
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.48454221117050267,
+        "transfer_s": 6.676549528593943,
+        "primary_metric": 7.164308079443541
+      },
+      "voron": {
+        "read_s": 5.737543832845898,
+        "transfer_s": 11.387305011083347,
+        "primary_metric": 17.125043765813857
+      }
+    }
+  }
+}

@@ -1,0 +1,115 @@
+commit 0fd6dc0301055e8b1630a89919579d48d625ed76
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 18:34:44 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 18:34:44 2026 -0500
+
+    Bound reverse lookup in STEP edge checks
+    
+    Edge validation needs at most three oriented edges or the first
+    matching loop or bound. Avoid allocating lists for these queries.
+
+diff --git a/src/DataExchange/TKDESTEP/RWStepShape/RWStepShape_RWEdgeCurve.cxx b/src/DataExchange/TKDESTEP/RWStepShape/RWStepShape_RWEdgeCurve.cxx
+index 6428f26378..cc2b948d07 100644
+--- a/src/DataExchange/TKDESTEP/RWStepShape/RWStepShape_RWEdgeCurve.cxx
++++ b/src/DataExchange/TKDESTEP/RWStepShape/RWStepShape_RWEdgeCurve.cxx
+@@ -48,11 +48,9 @@ template <typename StepShapeType>
+ occ::handle<StepShapeType> GetSharing(const occ::handle<Standard_Transient>& theStepEntity,
+                                       const Interface_ShareTool&             theShareTool)
+ {
+-  Interface_EntityIterator aSharedEntitiesIt = theShareTool.Sharings(theStepEntity);
+-  aSharedEntitiesIt.SelectType(STANDARD_TYPE(StepShapeType), true);
+-  return aSharedEntitiesIt.NbEntities() == 0
+-           ? occ::handle<StepShapeType>{}
+-           : occ::down_cast<StepShapeType>(aSharedEntitiesIt.Value());
++  occ::handle<Standard_Transient> aSharing;
++  theShareTool.SelectSharings(theStepEntity, STANDARD_TYPE(StepShapeType), &aSharing, 1);
++  return occ::down_cast<StepShapeType>(aSharing);
+ }
+ 
+ // ================================================================
+@@ -226,22 +224,20 @@ void RWStepShape_RWEdgeCurve::Check(const occ::handle<StepShape_EdgeCurve>& theE
+   }
+ 
+   // 2- Two-Manifold Topology
+-  Interface_EntityIterator aSharedEntitiesIt = theShareTool.Sharings(theEdgeCurve);
+-  aSharedEntitiesIt.SelectType(STANDARD_TYPE(StepShape_OrientedEdge), true);
+-  if (aSharedEntitiesIt.NbEntities() != 2)
++  occ::handle<Standard_Transient> aSharings[3];
++  if (theShareTool.SelectSharings(theEdgeCurve, STANDARD_TYPE(StepShape_OrientedEdge), aSharings, 3)
++      != 2)
+   {
+     return;
+   }
+ 
+   const occ::handle<StepShape_OrientedEdge> anOrientedEdge1 =
+-    occ::down_cast<StepShape_OrientedEdge>(aSharedEntitiesIt.Value());
++    occ::down_cast<StepShape_OrientedEdge>(aSharings[0]);
+   const bool aFaceBoundOrientation1 = GetFaceBoundOrientation(anOrientedEdge1, theShareTool);
+   const bool anIsCumulated1         = aFaceBoundOrientation1 != anOrientedEdge1->Orientation();
+ 
+-  aSharedEntitiesIt.Next();
+-
+   const occ::handle<StepShape_OrientedEdge> anOrientedEdge2 =
+-    occ::down_cast<StepShape_OrientedEdge>(aSharedEntitiesIt.Value());
++    occ::down_cast<StepShape_OrientedEdge>(aSharings[1]);
+   const bool aFaceBoundOrientation2 = GetFaceBoundOrientation(anOrientedEdge2, theShareTool);
+   const bool anIsCumulated2         = aFaceBoundOrientation2 != anOrientedEdge2->Orientation();
+ 
+diff --git a/src/DataExchange/TKXSBase/Interface/Interface_ShareTool.cxx b/src/DataExchange/TKXSBase/Interface/Interface_ShareTool.cxx
+index 9d8bcc8ea1..33e351a026 100644
+--- a/src/DataExchange/TKXSBase/Interface/Interface_ShareTool.cxx
++++ b/src/DataExchange/TKXSBase/Interface/Interface_ShareTool.cxx
+@@ -126,6 +126,34 @@ Interface_EntityIterator Interface_ShareTool::Sharings(
+   return theHGraph->Graph().Sharings(ent);
+ }
+ 
++int Interface_ShareTool::SelectSharings(const occ::handle<Standard_Transient>& theEntity,
++                                        const occ::handle<Standard_Type>&      theType,
++                                        occ::handle<Standard_Transient>*       theOutput,
++                                        const int                              theCapacity) const
++{
++  const auto& aGraph  = Graph();
++  const int   aNumber = aGraph.EntityNumber(theEntity);
++  if (aNumber == 0 || theCapacity <= 0)
++  {
++    return 0;
++  }
++
++  int aCount = 0;
++  for (const int aSharing : aGraph.SharingTable()->Value(aNumber))
++  {
++    const auto& anEntity = aGraph.Entity(aSharing);
++    if (anEntity->IsKind(theType))
++    {
++      theOutput[aCount++] = anEntity;
++      if (aCount == theCapacity)
++      {
++        break;
++      }
++    }
++  }
++  return aCount;
++}
++
+ int Interface_ShareTool::NbTypedSharings(const occ::handle<Standard_Transient>& ent,
+                                          const occ::handle<Standard_Type>&      atype) const
+ {
+diff --git a/src/DataExchange/TKXSBase/Interface/Interface_ShareTool.hxx b/src/DataExchange/TKXSBase/Interface/Interface_ShareTool.hxx
+index 1b413f7e1b..82c9a2ae36 100644
+--- a/src/DataExchange/TKXSBase/Interface/Interface_ShareTool.hxx
++++ b/src/DataExchange/TKXSBase/Interface/Interface_ShareTool.hxx
+@@ -86,6 +86,13 @@ public:
+   Standard_EXPORT Interface_EntityIterator
+     Sharings(const occ::handle<Standard_Transient>& ent) const;
+ 
++  //! Copies up to theCapacity sharings of the given type in graph order.
++  //! Returns the number copied to the caller's buffer.
++  Standard_EXPORT int SelectSharings(const occ::handle<Standard_Transient>& theEntity,
++                                     const occ::handle<Standard_Type>&      theType,
++                                     occ::handle<Standard_Transient>*       theOutput,
++                                     int                                    theCapacity) const;
++
+   //! Returns the count of Sharing Entities of an Entity, which
+   //! are Kind of a given Type
+   Standard_EXPORT int NbTypedSharings(const occ::handle<Standard_Transient>& ent,

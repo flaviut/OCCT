@@ -1,0 +1,65 @@
+{
+  "exp": 28,
+  "title": "Reuse sharing graph traversal state",
+  "commit": "db072e1",
+  "hypothesis": "Avoid per-entity iterator allocations and reverse lookups in the 2.18 s session setup.",
+  "intuition": "Avoid per-entity iterator allocations and reverse lookups in the 2.18 s session setup.",
+  "prediction": "Reduce Voron read by at least 3% and preserve published topology and metadata.",
+  "status": "discard",
+  "metric": 36.60519427043141,
+  "resource": 1.7258415222167969,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 16.467626,
+      "read": 0.854435,
+      "transfer": 15.613191
+    },
+    {
+      "input": "voron #1",
+      "value": 82.519795,
+      "read": 13.914679,
+      "transfer": 68.605116
+    },
+    {
+      "input": "eixoy #2",
+      "value": 16.227555,
+      "read": 0.839488,
+      "transfer": 15.388067
+    },
+    {
+      "input": "voron #2",
+      "value": 81.419539,
+      "read": 13.675675,
+      "transfer": 67.743864
+    }
+  ],
+  "per_input": {
+    "eixoy": 16.34714980155348,
+    "voron": 81.96782092549793
+  },
+  "verdict": "Voron read improved about 4%, but total improved only 0.6%; EixoY improved 1.1% under concurrent load.",
+  "reflection": "Retain the original general graph semantics; the end-to-end shift is too small.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.8540098170542304,
+        "primary_metric": 16.523918955189778
+      },
+      "voron": {
+        "read_s": 14.352133566181651,
+        "primary_metric": 82.45685105976594
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.8469285266656212,
+        "primary_metric": 16.34714980155348
+      },
+      "voron": {
+        "read_s": 13.794659391711162,
+        "primary_metric": 81.96782092549797
+      }
+    }
+  }
+}

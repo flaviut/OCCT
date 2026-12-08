@@ -1,0 +1,77 @@
+{
+  "exp": 2,
+  "title": "Fixed pole dimensions",
+  "commit": "b48fba3",
+  "hypothesis": "Specialize B-spline accumulation for dimensions 2, 3 and 4.",
+  "intuition": "Specialize B-spline accumulation for dimensions 2, 3 and 4.",
+  "prediction": "Reduce EixoY load by 3-6% and Voron by up to 1% without changing floating-point operation order per coordinate.",
+  "status": "discard",
+  "metric": 36.459536233806176,
+  "resource": 1.7263069152832031,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 13.888944,
+      "read": 0.652055,
+      "transfer": 13.236888
+    },
+    {
+      "input": "voron #1",
+      "value": 95.821701,
+      "read": 9.707613,
+      "transfer": 86.114088
+    },
+    {
+      "input": "eixoy #2",
+      "value": 13.826738,
+      "read": 0.650209,
+      "transfer": 13.176529
+    },
+    {
+      "input": "voron #2",
+      "value": 96.026638,
+      "read": 9.690357,
+      "transfer": 86.336281
+    }
+  ],
+  "per_input": {
+    "eixoy": 13.857806095651364,
+    "voron": 95.92411477032893
+  },
+  "verdict": "The initial 2.8% gain disappeared in a matched ABBA rerun. Discarded.",
+  "reflection": "ABBA: EixoY 13.92 s baseline vs 14.01 s variant; Voron 95.96 vs 95.89 s. Run-to-run drift was larger than the effect.",
+  "confirmation": {
+    "paired_runs": {
+      "base": {
+        "eixoy": [
+          14.033149,
+          13.811113
+        ],
+        "voron": [
+          95.973785,
+          95.938017
+        ]
+      },
+      "best": {
+        "eixoy": [
+          14.179886,
+          13.83718
+        ],
+        "voron": [
+          96.268866,
+          95.514297
+        ]
+      }
+    },
+    "per_input": {
+      "base": {
+        "eixoy": 13.921688352525239,
+        "voron": 95.95589933341432
+      },
+      "best": {
+        "eixoy": 14.007484962029412,
+        "voron": 95.89083928601944
+      }
+    }
+  }
+}

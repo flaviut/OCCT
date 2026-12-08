@@ -1,0 +1,159 @@
+commit b2b07a087029aeb6faddc55021cca708ee4c4c42
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 13:05:32 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 13:05:32 2026 -0500
+
+    Preserve serial binding on solid conflicts
+    
+    Publish a prepared solid only if its dependencies are still unbound.
+    Leave unit diagnostics and the single-thread path to normal transfer.
+
+diff --git a/src/DataExchange/TKDESTEP/STEPControl/STEPControl_ActorRead.cxx b/src/DataExchange/TKDESTEP/STEPControl/STEPControl_ActorRead.cxx
+index 7da69c1817..7ec294d5b8 100644
+--- a/src/DataExchange/TKDESTEP/STEPControl/STEPControl_ActorRead.cxx
++++ b/src/DataExchange/TKDESTEP/STEPControl/STEPControl_ActorRead.cxx
+@@ -37,11 +37,10 @@
+ #include <Interface_InterfaceModel.hxx>
+ #include <MoniTool_Macros.hxx>
+ #include <Message_Messenger.hxx>
++#include <Message_Printer.hxx>
+ #include <Message_ProgressScope.hxx>
+-#include <OSD_Timer.hxx>
+ #include <OSD_ThreadPool.hxx>
+-#include <Message_Printer.hxx>
+-#include <vector>
++#include <OSD_Timer.hxx>
+ #include <Precision.hxx>
+ #include <Standard_ErrorHandler.hxx>
+ #include <Standard_Failure.hxx>
+@@ -143,6 +142,9 @@
+ #include <StepGeom_Surface.hxx>
+ #include <StepShape_GeometricSetSelect.hxx>
+ 
++#include <algorithm>
++#include <vector>
++
+ IMPLEMENT_STANDARD_RTTIEXT(STEPControl_ActorRead, Transfer_ActorOfTransientProcess)
+ 
+ // #include <Interface_InterfaceModel.hxx>  // pour mise au point
+@@ -246,6 +248,7 @@ struct SolidJobs
+   std::vector<SolidJob> Items;
+ };
+ 
++// The regular traversal owns publication; workers only build private binders.
+ thread_local SolidJobs* THE_SOLID_JOBS = nullptr;
+ 
+ class SolidScope
+@@ -302,7 +305,7 @@ void collectSolids(const occ::handle<StepBasic_ProductDefinition>& theRoot,
+       {
+         const auto aParent = aUse->RelatingProductDefinition();
+         const auto aChild = aUse->RelatedProductDefinition();
+-        if (!aParent.IsNull() && !aChild.IsNull() && aReachable.Contains(aParent))
++        if (aParent == anEntity && !aChild.IsNull())
+         {
+           aReachable.Add(aChild);
+         }
+@@ -533,7 +536,6 @@ occ::handle<Transfer_Binder> STEPControl_ActorRead::Transfer(
+   }
+   // [END] Get version of preprocessor (to detect I-Deas case) (ssv; 23.11.2010)
+   bool aTrsfUse = (aStepModel->InternalParameters.ReadRootTransformation == 1);
+-  Message_ProgressScope aTransfer(theProgress, "Transfer STEP root", 2);
+   SolidJobs aJobs;
+   const auto aRoot = occ::down_cast<StepBasic_ProductDefinition>(start);
+   const auto& aParams = aStepModel->InternalParameters;
+@@ -542,11 +544,20 @@ occ::handle<Transfer_Binder> STEPControl_ActorRead::Transfer(
+       && aParams.ReadAssemblyLevel == DESTEP_Parameters::ReadMode_AssemblyLevel_All
+       && aParams.ReadShapeRepr == DESTEP_Parameters::ReadMode_ShapeRepr_All
+       && aFlags.count() == 1 && aFlags.test(ShapeProcess::Operation::FixShape)
+-      && TP->TraceLevel() <= 1 && aTransfer.More())
++      && TP->TraceLevel() <= 1 && !theProgress.UserBreak())
+   {
+     collectSolids(aRoot, TP->Graph(), aJobs);
+-    if (aJobs.Items.size() >= 32 && aTransfer.More())
++    if (aJobs.Items.size() >= 32 && !theProgress.UserBreak())
+     {
++      const auto& aPool = OSD_ThreadPool::DefaultPool();
++      const int aNbThreads = std::clamp(aPool->NbDefaultThreadsToLaunch(), 1, 6);
++      OSD_ThreadPool::Launcher aLauncher(*aPool, aNbThreads);
++      if (!aLauncher.HasThreads())
++      {
++        return TransferShape(start, TP, aLocalFactors, true, aTrsfUse, theProgress);
++      }
++
++      Message_ProgressScope aTransfer(theProgress, "Transfer STEP root", 2);
+       const int aNbJobs = static_cast<int>(aJobs.Items.size());
+       Message_ProgressScope aPreparation(aTransfer.Next(), "Translate independent solids", aNbJobs);
+       std::vector<Message_ProgressRange> aRanges;
+@@ -555,8 +566,6 @@ occ::handle<Transfer_Binder> STEPControl_ActorRead::Transfer(
+       {
+         aRanges.push_back(aPreparation.Next());
+       }
+-      const auto aPool = OSD_ThreadPool::DefaultPool();
+-      OSD_ThreadPool::Launcher aLauncher(*aPool, std::min(6, aPool->NbDefaultThreadsToLaunch()));
+       aLauncher.Perform(0, aNbJobs, [&](int, int theIndex) {
+         SolidJob& aJob = aJobs.Items[theIndex];
+         if (aJob.Rep.IsNull() || aRanges[theIndex].UserBreak())
+@@ -575,6 +584,8 @@ occ::handle<Transfer_Binder> STEPControl_ActorRead::Transfer(
+           aProcess->SetMessenger(new Message_Messenger(occ::handle<Message_Printer>()));
+           aJob.Factors = aLocalFactors;
+           anActor.PrepareUnits(aJob.Rep, aProcess, aJob.Factors);
++          // The regular traversal reports representation and unit diagnostics.
++          aProcess->Clear();
+           aJob.Precision = anActor.myPrecision;
+           aJob.MaxTol = anActor.myMaxTol;
+           if (!anActor.TransferEntity(aJob.Solid, aProcess, aJob.Factors, true, aRanges[theIndex])
+@@ -588,15 +599,17 @@ occ::handle<Transfer_Binder> STEPControl_ActorRead::Transfer(
+           // Fall back to the normal transfer and its diagnostics.
+         }
+       });
++      if (aTransfer.UserBreak())
++      {
++        return {};
++      }
++      aLauncher.Release();
+       aJobs.Owner = this;
++      SolidScope aScope(aJobs);
++      return TransferShape(start, TP, aLocalFactors, true, aTrsfUse, aTransfer.Next());
+     }
+   }
+-  if (!aTransfer.More())
+-  {
+-    return {};
+-  }
+-  SolidScope aScope(aJobs);
+-  return TransferShape(start, TP, aLocalFactors, true, aTrsfUse, aTransfer.Next(2));
++  return TransferShape(start, TP, aLocalFactors, true, aTrsfUse, theProgress);
+ }
+ 
+ // ============================================================================
+@@ -2020,12 +2033,26 @@ occ::handle<TransferBRep_ShapeBinder> STEPControl_ActorRead::TransferEntity(
+       if (!aJob.Process.IsNull() && aJob.Rep == oldSRContext && aJob.Precision == myPrecision
+           && aJob.MaxTol == myMaxTol && sameFactors(aJob.Factors, aLocalFactors))
+       {
+-        for (int i = 1; i <= aJob.Process->NbMapped(); ++i)
++        // Let the regular path handle shared subshapes before publishing anything.
++        const int aNbMapped = aJob.Process->NbMapped();
++        int i = 1;
++        for (; i <= aNbMapped; ++i)
++        {
++          if (TP->MapIndex(aJob.Process->Mapped(i)) != 0)
++          {
++            break;
++          }
++        }
++        if (i > aNbMapped)
+         {
+-          TP->Bind(aJob.Process->Mapped(i), aJob.Process->MapItem(i));
++          for (i = 1; i <= aNbMapped; ++i)
++          {
++            TP->Bind(aJob.Process->Mapped(i), aJob.Process->MapItem(i));
++          }
++          aJob.Process.Nullify();
++          return occ::down_cast<TransferBRep_ShapeBinder>(TP->Find(start));
+         }
+         aJob.Process.Nullify();
+-        return occ::down_cast<TransferBRep_ShapeBinder>(TP->Find(start));
+       }
+     }
+   }

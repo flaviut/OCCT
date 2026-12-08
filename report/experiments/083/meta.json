@@ -1,0 +1,69 @@
+{
+  "exp": 83,
+  "title": "Raise native projection worker cap",
+  "commit": "2e20a2d",
+  "hypothesis": "After root parallelism, EixoY still spends 1.43 s within grid generation in the phase profile. At the current six-worker cap, a dominant serial solid can leave half the physical cores idle.",
+  "intuition": "After root parallelism, EixoY still spends 1.43 s within grid generation in the phase profile. At the current six-worker cap, a dominant serial solid can leave half the physical cores idle.",
+  "prediction": "Save at least 0.15 s EixoY transfer without adding more than 1% to Voron total. Grid and root grain and serial order remain unchanged.",
+  "status": "discard",
+  "metric": 8.107591870780059,
+  "resource": 1.8446617126464844,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 4.15412,
+      "read": 0.442844,
+      "transfer": 3.711276
+    },
+    {
+      "input": "voron #1",
+      "value": 15.78438,
+      "read": 6.137832,
+      "transfer": 9.646549
+    },
+    {
+      "input": "eixoy #2",
+      "value": 4.266627,
+      "read": 0.438044,
+      "transfer": 3.828583
+    },
+    {
+      "input": "voron #2",
+      "value": 15.444586,
+      "read": 5.936971,
+      "transfer": 9.507614
+    }
+  ],
+  "per_input": {
+    "eixoy": 4.209997690407917,
+    "voron": 15.613558670805318
+  },
+  "verdict": "The first screen saved 0.16 s EixoY transfer, but confirmation rose 3.71 \u2192 3.77 s. Voron total remained flat. Ordered extrema, both imports and diagnostics matched.",
+  "reflection": "More workers do not reliably shorten a projection query in the presence of other solids. Keep the six-worker cap.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.43044139627131595,
+        "transfer_s": 3.713781863060888,
+        "primary_metric": 4.144227048015468
+      },
+      "voron": {
+        "read_s": 5.918382354993971,
+        "transfer_s": 9.65665459440742,
+        "primary_metric": 15.575940413785043
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.4404374610952161,
+        "transfer_s": 3.769473199521121,
+        "primary_metric": 4.209997690407917
+      },
+      "voron": {
+        "read_s": 6.036566125445161,
+        "transfer_s": 9.576829554925055,
+        "primary_metric": 15.613558670805318
+      }
+    }
+  }
+}

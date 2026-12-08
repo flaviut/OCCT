@@ -1,0 +1,44 @@
+commit 249caa073cbe502c546a42df7af3acc1b9ebc85e
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 00:44:25 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 00:44:25 2026 -0500
+
+    Reuse the previous surface spline patch
+    
+    Grid projection revisits neighboring knot spans. Retaining the
+    previous patch should avoid rebuilding coefficients on each switch.
+
+diff --git a/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.cxx b/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.cxx
+index 8d76a72b62..7d5d96a049 100644
+--- a/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.cxx
++++ b/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.cxx
+@@ -1007,9 +1007,15 @@ void GeomAdaptor_Surface::RebuildCache(const double theU, const double theV) con
+   }
+   else if (mySurfaceType == GeomAbs_BSplineSurface)
+   {
+-    // Create cache for B-spline
+     auto&       aBSplData = std::get<BSplineData>(mySurfaceData);
+     const auto& aBSpl     = aBSplData.Surface;
++    // Consecutive grid rows can alternate across the same pair of knot spans.
++    std::swap(aBSplData.Cache, aBSplData.PreviousCache);
++    if (!aBSplData.Cache.IsNull() && aBSplData.Cache->IsCacheValid(theU, theV))
++    {
++      return;
++    }
++
+     if (aBSplData.Cache.IsNull())
+     {
+       aBSplData.Cache = new BSplSLib_Cache(aBSpl->UDegree(),
+diff --git a/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.hxx b/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.hxx
+index 5416c0cf5a..903463f3c8 100644
+--- a/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.hxx
++++ b/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.hxx
+@@ -97,6 +97,7 @@ public:
+   {
+     occ::handle<Geom_BSplineSurface>           Surface; //!< BSpline surface to prevent downcasts
+     mutable occ::handle<BSplSLib_Cache>        Cache;   //!< Cached data for evaluation
++    mutable occ::handle<BSplSLib_Cache>        PreviousCache;
+     occ::handle<GeomEval_RepSurfaceDesc::Base> EvalRep; //!< Eval representation descriptor
+   };
+ 

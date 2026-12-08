@@ -1,0 +1,98 @@
+commit 5d4a92d0b8cb43a2cdf6b7821aa309b301b6831b
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 09:47:10 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 09:47:10 2026 -0500
+
+    Read the current spline evaluation representation
+    
+    The underlying spline can clear or replace its representation after
+    an adaptor has cached coefficients. Use the live representation.
+
+diff --git a/src/ModelingAlgorithms/TKShHealing/ShapeFix/ShapeFix_IntersectionTool.cxx b/src/ModelingAlgorithms/TKShHealing/ShapeFix/ShapeFix_IntersectionTool.cxx
+index 0be1f51333..5ee00c733a 100644
+--- a/src/ModelingAlgorithms/TKShHealing/ShapeFix/ShapeFix_IntersectionTool.cxx
++++ b/src/ModelingAlgorithms/TKShHealing/ShapeFix/ShapeFix_IntersectionTool.cxx
+@@ -1047,7 +1047,11 @@ class OverlappingEdges : public EdgeTree::Selector
+ {
+ public:
+   OverlappingEdges(const Bnd_Box2d& theBox, int theFirst, std::vector<int>& theEdges)
+-      : myBox(theBox), myFirst(theFirst), myEdges(theEdges) {}
++      : myBox(theBox),
++        myFirst(theFirst),
++        myEdges(theEdges)
++  {
++  }
+ 
+   bool Reject(const Bnd_Box2d& theBox) const override { return myBox.IsOut(theBox); }
+ 
+@@ -1062,11 +1066,11 @@ public:
+   }
+ 
+ private:
+-  const Bnd_Box2d& myBox;
+-  int myFirst;
++  const Bnd_Box2d&  myBox;
++  int               myFirst;
+   std::vector<int>& myEdges;
+ };
+-}
++} // namespace
+ 
+ bool ShapeFix_IntersectionTool::FixSelfIntersectWire(occ::handle<ShapeExtend_WireData>& sewd,
+                                                      const TopoDS_Face&                 face,
+@@ -1104,9 +1108,9 @@ bool ShapeFix_IntersectionTool::FixSelfIntersectWire(occ::handle<ShapeExtend_Wir
+   NbCut           = 0;
+   int  nbReplaced = 0;
+   bool isDone     = false;
+-  EdgeTree aTree;
++  EdgeTree         aTree;
+   std::vector<int> aCandidates;
+-  bool toBuildTree = sewd->NbEdges() >= 32;
++  bool             toBuildTree = sewd->NbEdges() >= 32;
+   for (int num1 = 1; num1 < sewd->NbEdges() && NbSplit < 30; num1++)
+   {
+     auto aCandidate = aCandidates.cend();
+diff --git a/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.cxx b/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.cxx
+index 5a71b060e6..9434b07a09 100644
+--- a/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.cxx
++++ b/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.cxx
+@@ -93,7 +93,7 @@ bool hasEvalRep(const GeomAdaptor_Surface::SurfaceDataVariant& theData)
+   if (const GeomAdaptor_Surface::BSplineData* aBSplineData =
+         std::get_if<GeomAdaptor_Surface::BSplineData>(&theData))
+   {
+-    return !aBSplineData->EvalRep.IsNull();
++    return aBSplineData->Surface->HasEvalRepresentation();
+   }
+   if (const GeomAdaptor_Surface::ExtrusionData* anExtrusionData =
+         std::get_if<GeomAdaptor_Surface::ExtrusionData>(&theData))
+@@ -385,8 +385,7 @@ occ::handle<Adaptor3d_Surface> GeomAdaptor_Surface::ShallowCopy() const
+   {
+     GeomAdaptor_Surface::BSplineData aNewData;
+     aNewData.Surface = aBSplineData->Surface;
+-    aNewData.EvalRep = aBSplineData->EvalRep;
+-    // Cache is not copied - will be rebuilt on demand
++    // Coefficient caches are built independently by each adaptor.
+     aCopy->mySurfaceData = aNewData;
+   }
+   else if (auto* aBezierData = std::get_if<GeomAdaptor_Surface::BezierData>(&mySurfaceData))
+@@ -499,7 +498,6 @@ void GeomAdaptor_Surface::load(const occ::handle<Geom_Surface>& S,
+       mySurfaceType = GeomAbs_BSplineSurface;
+       GeomAdaptor_Surface::BSplineData aBSplineData;
+       aBSplineData.Surface = occ::down_cast<Geom_BSplineSurface>(mySurface);
+-      aBSplineData.EvalRep = aBSplineData.Surface->EvalRepresentation();
+       mySurfaceData        = aBSplineData;
+     }
+     else if (TheType == STANDARD_TYPE(Geom_OffsetSurface))
+diff --git a/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.hxx b/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.hxx
+index b09e86cc78..087893db27 100644
+--- a/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.hxx
++++ b/src/ModelingData/TKG3d/GeomAdaptor/GeomAdaptor_Surface.hxx
+@@ -99,7 +99,6 @@ public:
+   {
+     occ::handle<Geom_BSplineSurface>           Surface; //!< BSpline surface to prevent downcasts
+     mutable occ::handle<BSplSLib_Cache>        Cache;   //!< Cached data for evaluation
+-    occ::handle<GeomEval_RepSurfaceDesc::Base> EvalRep; //!< Eval representation descriptor
+   };
+ 
+   //! Variant type for surface-specific evaluation data.

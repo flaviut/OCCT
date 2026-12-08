@@ -1,0 +1,43 @@
+{
+  "exp": 40,
+  "title": "Scope manifold jobs and preserve cancellation",
+  "commit": "0c11dfc",
+  "hypothesis": "Restrict speculative transfer to the requested product graph and simple manifold import; give each worker a progress range.",
+  "intuition": "Restrict speculative transfer to the requested product graph and simple manifold import; give each worker a progress range.",
+  "prediction": "Keep both imports equivalent and achieve at least 20% Voron improvement over experiment 36.",
+  "status": "discard",
+  "metric": 13.270053521267997,
+  "resource": 1.856536865234375,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 7.364995,
+      "read": 0.688256,
+      "transfer": 6.676739
+    },
+    {
+      "input": "voron #1",
+      "value": 24.042444,
+      "read": 9.924066,
+      "transfer": 14.118378
+    },
+    {
+      "input": "eixoy #2",
+      "value": 7.298353,
+      "read": 0.661009,
+      "transfer": 6.637344
+    },
+    {
+      "input": "voron #2",
+      "value": 23.994669,
+      "read": 9.880664,
+      "transfer": 14.114005
+    }
+  ],
+  "per_input": {
+    "eixoy": 7.331598280950408,
+    "voron": 24.01854462141776
+  },
+  "verdict": "Six-core ABBA versus 36: 8.97 to 7.33 s EixoY; 56.47 to 24.02 s Voron. Geometry and XCAF checks passed.",
+  "reflection": "Keep the algorithm in the follow-up; this form can replace pre-existing binders and duplicate unit warnings."
+}

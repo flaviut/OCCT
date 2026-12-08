@@ -1,0 +1,37 @@
+commit 2e4d17e1d4ba934309106706423f17b45bed886a
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 12:26:27 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 12:26:27 2026 -0500
+
+    Exclude derived geometry from parallel checks
+    
+    Derived spline types can override evaluation and share state across
+    shallow adaptor copies. Only opt in for the native geometry types.
+
+diff --git a/src/ModelingAlgorithms/TKShHealing/ShapeAnalysis/ShapeAnalysis_Edge.cxx b/src/ModelingAlgorithms/TKShHealing/ShapeAnalysis/ShapeAnalysis_Edge.cxx
+index 5e0550fb15..583bf82c25 100644
+--- a/src/ModelingAlgorithms/TKShHealing/ShapeAnalysis/ShapeAnalysis_Edge.cxx
++++ b/src/ModelingAlgorithms/TKShHealing/ShapeAnalysis/ShapeAnalysis_Edge.cxx
+@@ -823,15 +823,13 @@ bool ShapeAnalysis_Edge::CheckSameParameter(const TopoDS_Edge& edge,
+ 
+     BRepLib_ValidateEdge aValidateEdge(aGAC, ACS, SameParameter);
+     aValidateEdge.SetExactMethod(theExact && SameParameter);
+-    if (theExact && SameParameter)
++    // Shallow copies isolate adaptor caches, not custom geometry evaluators.
++    if (theExact && SameParameter && occ::is_instance<Geom_BSplineCurve>(aC3D)
++        && occ::is_instance<Geom2d_BSplineCurve>(aPC) && occ::is_instance<Geom_BSplineSurface>(aST))
+     {
+-      // Shallow copies isolate adaptor caches, not custom geometry evaluators.
+-      const auto aSpline = occ::down_cast<Geom_BSplineCurve>(aC3D);
+-      const auto aUVSpline = occ::down_cast<Geom2d_BSplineCurve>(aPC);
+-      const auto aSplineSurface = occ::down_cast<Geom_BSplineSurface>(aST);
+-      if (!aSpline.IsNull() && !aSpline->HasEvalRepresentation() && !aUVSpline.IsNull()
+-          && !aUVSpline->HasEvalRepresentation() && !aSplineSurface.IsNull()
+-          && !aSplineSurface->HasEvalRepresentation())
++      if (!static_cast<const Geom_BSplineCurve&>(*aC3D).HasEvalRepresentation()
++          && !static_cast<const Geom2d_BSplineCurve&>(*aPC).HasEvalRepresentation()
++          && !static_cast<const Geom_BSplineSurface&>(*aST).HasEvalRepresentation())
+       {
+         aValidateEdge.SetParallel(true);
+       }

@@ -1,0 +1,74 @@
+commit b4764fb760aa09bd034252d5880c5f3b8bf1a36a
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 15:09:15 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 15:09:15 2026 -0500
+
+    Reuse unshared STEP model checks
+    
+    Keep a scratch check for recognition and loading. Allocate a new
+    check when a report or reader module still owns the previous one.
+
+diff --git a/src/DataExchange/TKXSBase/Interface/Interface_FileReaderTool.cxx b/src/DataExchange/TKXSBase/Interface/Interface_FileReaderTool.cxx
+index 3c1e478366..e9d8c0868d 100644
+--- a/src/DataExchange/TKXSBase/Interface/Interface_FileReaderTool.cxx
++++ b/src/DataExchange/TKXSBase/Interface/Interface_FileReaderTool.cxx
+@@ -170,10 +170,19 @@ void Interface_FileReaderTool::SetEntities()
+   thenbreps = 0;
+   thenbrep0 = 0;
+ 
++  occ::handle<Interface_Check> aScratch;
+   for (num = thereader->FindNextRecord(0); num > 0; num = thereader->FindNextRecord(num))
+   {
++    if (aScratch.IsNull() || aScratch->GetRefCount() != 1)
++    {
++      aScratch = new Interface_Check;
++    }
++    else
++    {
++      aScratch->Clear();
++    }
+     occ::handle<Standard_Transient> newent;
+-    occ::handle<Interface_Check>    ach = new Interface_Check;
++    occ::handle<Interface_Check>    ach = aScratch;
+     if (!Recognize(num, ach, newent))
+     {
+       newent = UnknownEntity();
+@@ -526,8 +535,17 @@ void Interface_FileReaderTool::LoadModel(const occ::handle<Interface_InterfaceMo
+ 
+ occ::handle<Standard_Transient> Interface_FileReaderTool::LoadedEntity(const int num)
+ {
+-  occ::handle<Standard_Transient>     anent = thereader->BoundEntity(num);
+-  occ::handle<Interface_Check>        ach   = new Interface_Check(anent);
++  occ::handle<Standard_Transient> anent = thereader->BoundEntity(num);
++  if (myLoadCheck.IsNull() || myLoadCheck->GetRefCount() != 1)
++  {
++    myLoadCheck = new Interface_Check;
++  }
++  else
++  {
++    myLoadCheck->Clear();
++  }
++  myLoadCheck->SetEntity(anent);
++  occ::handle<Interface_Check>        ach = myLoadCheck;
+   occ::handle<Interface_ReportEntity> rep; // entite Report, s il y a lieu
+   int                                 irep = 0;
+   // int nbe  = 0; svv #2
+@@ -620,4 +638,5 @@ void Interface_FileReaderTool::Clear()
+   thereader.Nullify();
+   themodel.Nullify();
+   thereports.Nullify();
++  myLoadCheck.Nullify();
+ }
+diff --git a/src/DataExchange/TKXSBase/Interface/Interface_FileReaderTool.hxx b/src/DataExchange/TKXSBase/Interface/Interface_FileReaderTool.hxx
+index aa0874e277..6dc2a8ee97 100644
+--- a/src/DataExchange/TKXSBase/Interface/Interface_FileReaderTool.hxx
++++ b/src/DataExchange/TKXSBase/Interface/Interface_FileReaderTool.hxx
+@@ -203,6 +203,7 @@ private:
+   int                                                               thenbrep0;
+   int                                                               thenbreps;
+   occ::handle<NCollection_HArray1<occ::handle<Standard_Transient>>> thereports;
++  occ::handle<Interface_Check>                                      myLoadCheck;
+ };
+ 
+ #endif // _Interface_FileReaderTool_HeaderFile

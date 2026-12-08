@@ -1,0 +1,43 @@
+{
+  "exp": 34,
+  "title": "Parallelize long exact edge validations",
+  "commit": "80a18dc",
+  "hypothesis": "Use the existing interval worker pool only for 24 or more intervals, up to six workers. The pool copies adaptors per worker and computes independent intervals.",
+  "intuition": "Use the existing interval worker pool only for 24 or more intervals, up to six workers. The pool copies adaptors per worker and computes independent intervals.",
+  "prediction": "Cut serial Voron import by 5% with six physical cores and preserve the published model.",
+  "status": "discard",
+  "metric": 23.212845760135984,
+  "resource": 1.7356071472167969,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 9.246185,
+      "read": 0.722414,
+      "transfer": 8.523771
+    },
+    {
+      "input": "voron #1",
+      "value": 58.252162,
+      "read": 10.26014,
+      "transfer": 47.992021
+    },
+    {
+      "input": "eixoy #2",
+      "value": 9.285123,
+      "read": 0.74153,
+      "transfer": 8.543594
+    },
+    {
+      "input": "voron #2",
+      "value": 58.056554,
+      "read": 10.155455,
+      "transfer": 47.901098
+    }
+  ],
+  "per_input": {
+    "eixoy": 9.26563354583781,
+    "voron": 58.15427575655766
+  },
+  "verdict": "Six-core diagnostic: 9.27 s EixoY and 58.15 s Voron. Both geometry checks and all 56 focused tests passed.",
+  "reflection": "Do not automatically parallelize arbitrary adaptors: shallow copies can retain custom geometry evaluators. Retest with native splines only."
+}

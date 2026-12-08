@@ -1,0 +1,25 @@
+commit 95df8426debbc5336ddea36c4ee918751a7cb996
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 10:41:19 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 10:41:19 2026 -0500
+
+    Test tree-seeded projection on spline surfaces
+    
+    Use the nearest grid node as a Newton seed instead of scanning every
+    mesh cell for minimum candidates on nonperiodic spline surfaces.
+
+diff --git a/src/ModelingAlgorithms/TKShHealing/ShapeAnalysis/ShapeAnalysis_Surface.cxx b/src/ModelingAlgorithms/TKShHealing/ShapeAnalysis/ShapeAnalysis_Surface.cxx
+index dabcb996be..d51ae149b6 100644
+--- a/src/ModelingAlgorithms/TKShHealing/ShapeAnalysis/ShapeAnalysis_Surface.cxx
++++ b/src/ModelingAlgorithms/TKShHealing/ShapeAnalysis/ShapeAnalysis_Surface.cxx
+@@ -1363,6 +1363,9 @@ gp_Pnt2d ShapeAnalysis_Surface::ValueOfUV(const gp_Pnt& P3D, const double preci)
+             }
+             constexpr double Tol = Precision::PConfusion();
+             myExtPS.SetFlag(Extrema_ExtFlag_MIN);
++            const bool useTree = surftype == GeomAbs_BSplineSurface
++                                 && !SurfAdapt.IsUPeriodic() && !SurfAdapt.IsVPeriodic();
++            myExtPS.SetAlgo(useTree ? Extrema_ExtAlgo_Tree : Extrema_ExtAlgo_Grad);
+             myExtPS.Initialize(SurfAdapt, uf - du, ul + du, vf - dv, vl + dv, Tol, Tol);
+             myExtOK = true;
+           }

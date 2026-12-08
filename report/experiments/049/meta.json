@@ -1,0 +1,44 @@
+{
+  "exp": 49,
+  "title": "Confirm the retained solid and projection stack",
+  "commit": "0d158dd",
+  "hypothesis": "Retest the retained stack without edge shortcuts, using independent repetitions and the same affinity.",
+  "intuition": "Retest the retained stack without edge shortcuts, using independent repetitions and the same affinity.",
+  "prediction": "Preserve both model outputs and reproduce the improvement in EixoY projection.",
+  "status": "keep",
+  "metric": 12.412607289721917,
+  "resource": 1.8761100769042969,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 7.233753,
+      "read": 0.711896,
+      "transfer": 6.521857
+    },
+    {
+      "input": "voron #1",
+      "value": 21.370925,
+      "read": 9.999771,
+      "transfer": 11.371154
+    },
+    {
+      "input": "eixoy #2",
+      "value": 7.193018,
+      "read": 0.670556,
+      "transfer": 6.522461
+    },
+    {
+      "input": "voron #2",
+      "value": 21.347839,
+      "read": 9.945657,
+      "transfer": 11.402182
+    }
+  ],
+  "per_input": {
+    "eixoy": 7.213356745410142,
+    "voron": 21.359378880975797
+  },
+  "verdict": "Final twelve-core ABBA: EixoY 7.43 to 7.21 s; Voron 21.45 to 21.36 s. Both repetitions preserved the model fingerprints.",
+  "reflection": "The retained stack is about 2.0\u00d7 and 4.6\u00d7 faster than the separate original one-core runs. The 15 exported patches reproduce the final source tree.",
+  "patch": "patches/0015-format-retained-step-changes.patch"
+}

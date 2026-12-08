@@ -1,0 +1,74 @@
+{
+  "exp": 56,
+  "title": "Confirm the bounded reader with complete section names",
+  "commit": "ef84878",
+  "hypothesis": "Restrict speculative reads to local file buffers, check merged counts, and match entire section keywords before slicing.",
+  "intuition": "Restrict speculative reads to local file buffers, check merged counts, and match entire section keywords before slicing.",
+  "prediction": "Preserve the parser gain, geometry and XCAF output, original diagnostics and ReadStream behavior.",
+  "status": "keep",
+  "metric": 11.207090387497015,
+  "resource": 1.8817214965820312,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 6.923817,
+      "read": 0.452466,
+      "transfer": 6.471352
+    },
+    {
+      "input": "voron #1",
+      "value": 17.875672,
+      "read": 6.375921,
+      "transfer": 11.499751
+    },
+    {
+      "input": "eixoy #2",
+      "value": 7.049532,
+      "read": 0.459274,
+      "transfer": 6.590258
+    },
+    {
+      "input": "voron #2",
+      "value": 18.080201,
+      "read": 6.522276,
+      "transfer": 11.557925
+    }
+  ],
+  "per_input": {
+    "eixoy": 6.986391737058836,
+    "voron": 17.977645640352137
+  },
+  "verdict": "Twelve-core ABBA: Voron read 9.99 to 6.45 s, total 21.50 to 17.98 s. EixoY read 0.69 to 0.46 s, total 7.19 to 6.99 s.",
+  "reflection": "Both models preserved geometry, topology, XCAF and model checks. Peak Voron RSS stayed about 1.88 GiB. Malformed input diagnostics, lexical edge cases, ReadStream, and single-worker fallback matched; 958 focused tests passed and two skipped. A batch overlapped by a FreeCAD build was replaced by the quiet confirmation.",
+  "patch": "0016-parallelize-step-parsing.patch",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.6878598707156858,
+        "transfer_s": 6.498357683146719,
+        "primary_metric": 7.18623893139325,
+        "peak_rss_kib": 197727.66495359218
+      },
+      "voron": {
+        "read_s": 9.991326439526535,
+        "transfer_s": 11.50763915056151,
+        "primary_metric": 21.49917485136525,
+        "peak_rss_kib": 1972241.2458723197
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.45585729091898924,
+        "transfer_s": 6.530534380034761,
+        "primary_metric": 6.986391737058837,
+        "peak_rss_kib": 198140.77662106807
+      },
+      "voron": {
+        "read_s": 6.448683316476007,
+        "transfer_s": 11.528801307016918,
+        "primary_metric": 17.977645640352133,
+        "peak_rss_kib": 1970976.8273584547
+      }
+    }
+  }
+}

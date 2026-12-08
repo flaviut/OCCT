@@ -1,0 +1,65 @@
+{
+  "exp": 26,
+  "title": "Precompute chords for repeated projection",
+  "commit": "e98e9ba",
+  "hypothesis": "Cache grid edge vectors and lengths that do not depend on the query point.",
+  "intuition": "Cache grid edge vectors and lengths that do not depend on the query point.",
+  "prediction": "Save 3\u20135% on EixoY without changing computed geometry.",
+  "status": "discard",
+  "metric": 31.51423085703656,
+  "resource": 1.7257041931152344,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 13.118804,
+      "read": 0.755403,
+      "transfer": 12.363401
+    },
+    {
+      "input": "voron #1",
+      "value": 76.409646,
+      "read": 11.919364,
+      "transfer": 64.490281
+    },
+    {
+      "input": "eixoy #2",
+      "value": 12.916014,
+      "read": 0.758492,
+      "transfer": 12.157523
+    },
+    {
+      "input": "voron #2",
+      "value": 76.182621,
+      "read": 11.863416,
+      "transfer": 64.319205
+    }
+  ],
+  "per_input": {
+    "eixoy": 13.017014101830576,
+    "voron": 76.29604905866465
+  },
+  "verdict": "EixoY slowed 1.3%; Voron was flat. Geometry checks passed.",
+  "reflection": "The added grid traffic costs more than recomputing these few operations.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.7646890892343109,
+        "primary_metric": 12.849156355783363
+      },
+      "voron": {
+        "read_s": 11.89708815838985,
+        "primary_metric": 76.33419801795185
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.7569459242746472,
+        "primary_metric": 13.017014101830574
+      },
+      "voron": {
+        "read_s": 11.891357096119181,
+        "primary_metric": 76.29604905866466
+      }
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "exp": 39,
+  "title": "Transfer independent manifold solids in parallel",
+  "commit": "1d684a5",
+  "hypothesis": "Precompute native solid geometry and healing with a private actor and binder map per job; publish bindings only at their original transfer point and only when the context matches.",
+  "intuition": "Precompute native solid geometry and healing with a private actor and binder map per job; publish bindings only at their original transfer point and only when the context matches.",
+  "prediction": "Cut Voron load by at least 20%, without changes to topology or XCAF references.",
+  "status": "discard",
+  "metric": 13.490308014328502,
+  "resource": 1.8416252136230469,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 7.599775,
+      "read": 0.685156,
+      "transfer": 6.914618
+    },
+    {
+      "input": "voron #1",
+      "value": 24.689226,
+      "read": 10.057112,
+      "transfer": 14.632113
+    },
+    {
+      "input": "eixoy #2",
+      "value": 7.270048,
+      "read": 0.652258,
+      "transfer": 6.617789
+    },
+    {
+      "input": "voron #2",
+      "value": 24.279625,
+      "read": 9.943118,
+      "transfer": 14.336507
+    }
+  ],
+  "per_input": {
+    "eixoy": 7.4330834139810396,
+    "voron": 24.48356895593961
+  },
+  "verdict": "Six-core prototype: EixoY 7.43 s; Voron 24.48 s. Both geometry and XCAF checkers passed twice.",
+  "reflection": "The prototype works on both inputs but eagerly transfers solids outside the requested root and does not propagate progress. Narrow the job set and preserve cancellation before keeping it."
+}

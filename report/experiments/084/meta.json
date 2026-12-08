@@ -1,0 +1,70 @@
+{
+  "exp": 84,
+  "title": "Parallelize node distances before projection rows",
+  "commit": "497de35",
+  "hypothesis": "The caller computes every grid node distance before the parallel row pass. The renewed profile attributes 4.1% of worker CPU to BuildGrid itself.",
+  "intuition": "The caller computes every grid node distance before the parallel row pass. The renewed profile attributes 4.1% of worker CPU to BuildGrid itself.",
+  "prediction": "Save at least 0.10 s EixoY transfer without more than 1% total Voron regression. Dividing a short pass may cost more than a second pool dispatch.",
+  "status": "keep",
+  "metric": 7.848028600658042,
+  "resource": 1.8397903442382812,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 4.057622,
+      "read": 0.423244,
+      "transfer": 3.634378
+    },
+    {
+      "input": "voron #1",
+      "value": 15.333648,
+      "read": 5.881241,
+      "transfer": 9.452406
+    },
+    {
+      "input": "eixoy #2",
+      "value": 3.945914,
+      "read": 0.432833,
+      "transfer": 3.513081
+    },
+    {
+      "input": "voron #2",
+      "value": 15.451748,
+      "read": 5.968583,
+      "transfer": 9.483164
+    }
+  ],
+  "per_input": {
+    "eixoy": 4.001378194635944,
+    "voron": 15.392584734757968
+  },
+  "verdict": "Confirmation: EixoY transfer 3.72 \u2192 3.57 s; Voron total 15.41 \u2192 15.39 s. The earlier screen saved 0.19 s EixoY transfer with a 1.2% Voron total regression that did not repeat.",
+  "reflection": "Reuse the row workers for a read-only distance pass and wait for it to finish before using neighbor distances. Ordered extrema, both imports, diagnostics and 958 focused tests matched.",
+  "patch": "0027-parallelize-projection-node-distances.patch",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.44336328272873476,
+        "transfer_s": 3.723289824285238,
+        "primary_metric": 4.167019065344194
+      },
+      "voron": {
+        "read_s": 5.817591026883722,
+        "transfer_s": 9.58957112492191,
+        "primary_metric": 15.407197572834525
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.4280116473321725,
+        "transfer_s": 3.5732148408146416,
+        "primary_metric": 4.001378194635944
+      },
+      "voron": {
+        "read_s": 5.9247510539686825,
+        "transfer_s": 9.467772509549647,
+        "primary_metric": 15.392584734757968
+      }
+    }
+  }
+}

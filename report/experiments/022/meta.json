@@ -1,0 +1,44 @@
+{
+  "exp": 22,
+  "title": "Remove the duplicate Brent refinement",
+  "commit": "021a030",
+  "hypothesis": "Once all sampled basins have been refined, do not bracket and minimize the winner again.",
+  "intuition": "Once all sampled basins have been refined, do not bracket and minimize the winner again.",
+  "prediction": "Reduce Voron load by at least 8% while preserving geometry and numerical tolerances.",
+  "status": "keep",
+  "metric": 26.16297651811613,
+  "resource": 1.7258071899414062,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 9.295376,
+      "read": 0.668068,
+      "transfer": 8.627308
+    },
+    {
+      "input": "voron #1",
+      "value": 69.912468,
+      "read": 9.768495,
+      "transfer": 60.143972
+    },
+    {
+      "input": "eixoy #2",
+      "value": 10.438675,
+      "read": 0.770305,
+      "transfer": 9.668369
+    },
+    {
+      "input": "voron #2",
+      "value": 69.068756,
+      "read": 9.755128,
+      "transfer": 59.313628
+    }
+  ],
+  "per_input": {
+    "eixoy": 9.850452226512244,
+    "voron": 69.48933150959078
+  },
+  "verdict": "Eight-way A/B run: Voron 80.00 \u2192 76.06 s (4.9% less), EixoY 13.08 \u2192 12.84 s (1.9% less). Geometry and XCAF metadata unchanged; tolerances changed by at most 1.74e-12 model units.",
+  "reflection": "Removing the second Brent search simplifies the checker and preserves all 39 focused curve and validity tests.",
+  "patch": "patches/0009-remove-duplicate-brent-refinement.patch"
+}

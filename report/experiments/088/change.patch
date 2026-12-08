@@ -1,0 +1,30 @@
+commit 02c7a1cca167d493be227225839e27e73667d3a6
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 17:49:03 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 17:49:03 2026 -0500
+
+    Skip unused interior face distances
+    
+    Minimum seed selection uses only the face parameters and element
+    identity. Keep the surface evaluation and its error behavior.
+
+diff --git a/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.cxx b/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.cxx
+index 2e23ea6e5c..f41bf41e23 100644
+--- a/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.cxx
++++ b/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.cxx
+@@ -815,12 +815,10 @@ void Extrema_GenExtPS::BuildRows(const gp_Pnt&            thePoint,
+         aVE1.Parameter(aU[1], aV[1]);
+         aVPar = 0.5 * (aV[0] + aV[1]);
+ 
+-        Extrema_POnSurfParams aParam(aUPar, aVPar, theSurface.Value(aUPar, aVPar));
+-
++        auto& aParam = aFaceRow[NoV];
++        aParam.SetParameters(aUPar, aVPar, theSurface.Value(aUPar, aVPar));
+         aParam.SetElementType(Extrema_Face);
+-        aParam.SetSqrDistance(thePoint.SquareDistance(aParam.Value()));
+         aParam.SetIndices(NoU, NoV);
+-        aFaceRow[NoV] = aParam;
+       }
+     }
+     std::swap(aVPrev, aVNext);

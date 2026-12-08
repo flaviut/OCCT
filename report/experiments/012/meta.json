@@ -1,0 +1,43 @@
+{
+  "exp": 12,
+  "title": "Defer topology reconstruction",
+  "commit": "c333f0b",
+  "hypothesis": "Replace eager copy-and-discard with copy-on-change after recursive substitutions.",
+  "intuition": "Replace eager copy-and-discard with copy-on-change after recursive substitutions.",
+  "prediction": "Expected 1-3% Voron improvement, with identical geometry and metadata.",
+  "status": "discard",
+  "metric": 31.526217178639655,
+  "resource": 1.7257194519042969,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 11.147928,
+      "read": 0.663446,
+      "transfer": 10.484482
+    },
+    {
+      "input": "voron #1",
+      "value": 89.365602,
+      "read": 9.652035,
+      "transfer": 79.713566
+    },
+    {
+      "input": "eixoy #2",
+      "value": 11.115487,
+      "read": 0.654016,
+      "transfer": 10.46147
+    },
+    {
+      "input": "voron #2",
+      "value": 89.206072,
+      "read": 9.724019,
+      "transfer": 79.482053
+    }
+  ],
+  "per_input": {
+    "eixoy": 11.131695682192179,
+    "voron": 89.28580137029256
+  },
+  "verdict": "Voron improved 0.8%, EixoY slowed 0.6%; net gain below run variance.",
+  "reflection": "The remaining topology-copy cost is not worth a second traversal and buffer."
+}

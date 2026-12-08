@@ -1,0 +1,69 @@
+{
+  "exp": 75,
+  "title": "Read existing model reports with a single map probe",
+  "commit": "1133844",
+  "hypothesis": "Graph construction and verification query the same report map by entity number; retain null and downcast behavior using Seek.",
+  "intuition": "Graph construction and verification query the same report map by entity number; retain null and downcast behavior using Seek.",
+  "prediction": "Save at least 0.05 s of Voron read without altering diagnostics.",
+  "status": "discard",
+  "metric": 10.480688108532481,
+  "resource": 1.8813819885253906,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 6.123969,
+      "read": 0.504766,
+      "transfer": 5.619203
+    },
+    {
+      "input": "voron #1",
+      "value": 18.530846,
+      "read": 6.14981,
+      "transfer": 12.381036
+    },
+    {
+      "input": "eixoy #2",
+      "value": 6.036784,
+      "read": 0.461716,
+      "transfer": 5.575068
+    },
+    {
+      "input": "voron #2",
+      "value": 17.612675,
+      "read": 5.99727,
+      "transfer": 11.615405
+    }
+  ],
+  "per_input": {
+    "eixoy": 6.080220232499478,
+    "voron": 18.065928375620494
+  },
+  "verdict": "Voron read 6.04 to 6.07 s; EixoY read unchanged.",
+  "reflection": "Most lookups miss. Removing the bound-report second probe did not improve either reader.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.48044862722667864,
+        "transfer_s": 5.6610497655801435,
+        "primary_metric": 6.141518435764238
+      },
+      "voron": {
+        "read_s": 6.038122134930362,
+        "transfer_s": 11.873115829519099,
+        "primary_metric": 17.911239424165824
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.4827613680235816,
+        "transfer_s": 5.597091997707737,
+        "primary_metric": 6.080220232499478
+      },
+      "voron": {
+        "read_s": 6.073061091303134,
+        "transfer_s": 11.992111884884167,
+        "primary_metric": 18.065928375620494
+      }
+    }
+  }
+}

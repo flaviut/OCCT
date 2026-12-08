@@ -1,0 +1,92 @@
+commit 6c16abcbe557a4b5c1ecc14582eabe395342d9ed
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 09:40:41 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 09:40:41 2026 -0500
+
+    Refine bracketed curve extrema without a swarm
+    
+    The existing sampler brackets minima before Brent refinement.
+    Test whether it can replace the separate particle swarm search.
+
+diff --git a/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx b/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
+index 50aa69249f..e1d1e43b01 100644
+--- a/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
++++ b/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
+@@ -1445,14 +1445,12 @@ GeomLib_CheckCurveOnSurface_TargetFunc::GeomLib_CheckCurveOnSurface_TargetFunc(
+ 
+ bool MinComputing(GeomLib_CheckCurveOnSurface_TargetFunc& theFunction,
+                   const double                            theEpsilon,
+-                  const int                               theNbParticles,
+                   const int                               theNbControlPoints,
+                   std::optional<double>                   theSquareDistanceLimit,
+                   double&                                 theBestValue,
+                   double&                                 theBestParameter)
+ {
+   const MathUtils::Domain1D& aDomain = theFunction.Domain();
+-  math_Vector                anOutputParam(1, 1);
+   theBestParameter = aDomain.Min;
+   theBestValue     = RealLast();
+ 
+@@ -1466,14 +1464,7 @@ bool MinComputing(GeomLib_CheckCurveOnSurface_TargetFunc& theFunction,
+     return false;
+   }
+ 
+-  math_Vector aStepPar(1, 1), aNormalizedInf(1, 1), aNormalizedSup(1, 1);
+-  aStepPar(1)       = theEpsilon;
+-  aNormalizedInf(1) = 0.0;
+-  aNormalizedSup(1) = 1.0;
+-
+-  math_PSOParticlesPool aParticles(theNbParticles, 1);
+-
+-  // Sample the interval before global and local searches.
++  // Sample the interval and refine each bracket rather than running a separate swarm.
+   NCollection_LinearVector<std::pair<double, double>> aBrackets(theNbControlPoints);
+   std::array<double, 2>                               aPreviousValues{};
+ 
+@@ -1508,32 +1499,13 @@ bool MinComputing(GeomLib_CheckCurveOnSurface_TargetFunc& theFunction,
+     {
+       aBrackets.Append(std::make_pair(double(aCount - 1) / (theNbControlPoints - 1), 1.0));
+     }
+-    aPreviousValues[0]      = aPreviousValues[1];
+-    aPreviousValues[1]      = aVal;
+-    PSO_Particle* aParticle = aParticles.GetWorstParticle();
+-
+-    if (aVal > aParticle->BestDistance)
++    aPreviousValues[0] = aPreviousValues[1];
++    aPreviousValues[1] = aVal;
++    if (aVal < theBestValue)
+     {
+-      continue;
++      theBestValue = aVal;
++      theBestParameter = aPrm;
+     }
+-
+-    aParticle->Position[0]     = aNormalizedParam;
+-    aParticle->BestPosition[0] = aNormalizedParam;
+-    aParticle->Distance        = aVal;
+-    aParticle->BestDistance    = aVal;
+-  }
+-
+-  math_PSO aPSO(&theFunction, aNormalizedInf, aNormalizedSup, aStepPar);
+-  aPSO.Perform(aParticles, theNbParticles, theBestValue, anOutputParam);
+-
+-  if (theFunction.HasFailed() || !std::isfinite(theBestValue) || theBestValue > 0.0)
+-  {
+-    return false;
+-  }
+-  theBestParameter = aDomain.Lerp(anOutputParam(1));
+-  if (theSquareDistanceLimit && -theBestValue > *theSquareDistanceLimit)
+-  {
+-    return true;
+   }
+   // Refine distinct local minima before comparing their values.
+   for (const auto& [aFirst, aLast] : aBrackets)
+@@ -1692,7 +1664,6 @@ bool GeomLib_CheckCurveOnSurface_Local::operator()(int theThreadIndex, int theEl
+   double aMinDist = RealLast(), aPar = 0.0;
+   if (!MinComputing(aFunc,
+                     myEpsilonRange,
+-                    myNbParticles,
+                     myNbControlPoints,
+                     mySquareDistanceLimit,
+                     aMinDist,

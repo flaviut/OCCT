@@ -1,0 +1,71 @@
+commit d01403f3519af80a2f3a4f142d5cf797baf2abfa
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 12:22:37 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 12:22:37 2026 -0500
+
+    Parallelize long native spline checks
+    
+    Keep small checks serial. Restrict automatic parallelism to native
+    spline geometry, because adaptor copies share custom evaluators.
+
+diff --git a/src/ModelingAlgorithms/TKShHealing/ShapeAnalysis/ShapeAnalysis_Edge.cxx b/src/ModelingAlgorithms/TKShHealing/ShapeAnalysis/ShapeAnalysis_Edge.cxx
+index f08d661b33..5e0550fb15 100644
+--- a/src/ModelingAlgorithms/TKShHealing/ShapeAnalysis/ShapeAnalysis_Edge.cxx
++++ b/src/ModelingAlgorithms/TKShHealing/ShapeAnalysis/ShapeAnalysis_Edge.cxx
+@@ -37,8 +37,11 @@
+ #include <BRepExtrema_DistShapeShape.hxx>
+ #include <Extrema_LocateExtPC.hxx>
+ #include <GCPnts_AbscissaPoint.hxx>
++#include <Geom2d_BSplineCurve.hxx>
+ #include <Geom2d_Curve.hxx>
+ #include <Geom2dAdaptor_Curve.hxx>
++#include <Geom_BSplineCurve.hxx>
++#include <Geom_BSplineSurface.hxx>
+ #include <Geom_Curve.hxx>
+ #include <Geom2d_TrimmedCurve.hxx>
+ #include <Geom_Plane.hxx>
+@@ -820,6 +823,19 @@ bool ShapeAnalysis_Edge::CheckSameParameter(const TopoDS_Edge& edge,
+ 
+     BRepLib_ValidateEdge aValidateEdge(aGAC, ACS, SameParameter);
+     aValidateEdge.SetExactMethod(theExact && SameParameter);
++    if (theExact && SameParameter)
++    {
++      // Shallow copies isolate adaptor caches, not custom geometry evaluators.
++      const auto aSpline = occ::down_cast<Geom_BSplineCurve>(aC3D);
++      const auto aUVSpline = occ::down_cast<Geom2d_BSplineCurve>(aPC);
++      const auto aSplineSurface = occ::down_cast<Geom_BSplineSurface>(aST);
++      if (!aSpline.IsNull() && !aSpline->HasEvalRepresentation() && !aUVSpline.IsNull()
++          && !aUVSpline->HasEvalRepresentation() && !aSplineSurface.IsNull()
++          && !aSplineSurface->HasEvalRepresentation())
++      {
++        aValidateEdge.SetParallel(true);
++      }
++    }
+     aValidateEdge.SetControlPointsNumber(NbControl - 1);
+     aValidateEdge.Process();
+     aValidateEdge.UpdateTolerance(maxdev);
+diff --git a/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx b/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
+index e139640a07..cee18bb7ab 100644
+--- a/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
++++ b/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
+@@ -1856,10 +1856,15 @@ void GeomLib_CheckCurveOnSurface::perform(
+                      anIntervalValues);
+     const NCollection_Array1<double> anIntervals     = anIntervalValues.ToArray1();
+     const int                        aNbSubIntervals = anIntervals.Length() - 1;
+-    const int                        aNbThreads =
+-      myIsParallel
+-                               ? std::min(aNbSubIntervals, OSD_ThreadPool::DefaultPool()->NbDefaultThreadsToLaunch())
+-                               : 1;
++    // Amortize the launch and per-worker adaptor copies over several spans.
++    constexpr int aSpansPerWorker = 8;
++    constexpr int aMaxWorkers = 6;
++    const int aNbThreads =
++      myIsParallel && aNbSubIntervals >= 3 * aSpansPerWorker
++        ? std::min({aNbSubIntervals / aSpansPerWorker,
++                    aMaxWorkers,
++                    OSD_ThreadPool::DefaultPool()->NbDefaultThreadsToLaunch()})
++        : 1;
+     Array1OfHCurve aCurveArray(0, aNbThreads - 1);
+     Array1OfHCurve aCurveOnSurfaceArray(0, aNbThreads - 1);
+     for (int anI = 0; anI < aNbThreads; ++anI)

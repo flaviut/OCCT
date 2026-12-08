@@ -1,0 +1,69 @@
+{
+  "exp": 74,
+  "title": "Decode common point and direction triples with one list-size check",
+  "commit": "54ef30d",
+  "hypothesis": "Native Cartesian point and direction decoding accounted for 0.659 s in an instrumented Voron read. Try eliminating repeated list-bound checks before adding worker and publication machinery.",
+  "intuition": "Native Cartesian point and direction decoding accounted for 0.659 s in an instrumented Voron read. Try eliminating repeated list-bound checks before adding worker and publication machinery.",
+  "prediction": "Save at least 0.10 s of Voron read with exact output and reader diagnostics.",
+  "status": "discard",
+  "metric": 10.178900711947183,
+  "resource": 1.8823204040527344,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 5.900158,
+      "read": 0.439964,
+      "transfer": 5.460194
+    },
+    {
+      "input": "voron #1",
+      "value": 17.054306,
+      "read": 5.888402,
+      "transfer": 11.165904
+    },
+    {
+      "input": "eixoy #2",
+      "value": 5.944147,
+      "read": 0.447114,
+      "transfer": 5.497033
+    },
+    {
+      "input": "voron #2",
+      "value": 17.948009,
+      "read": 5.8608,
+      "transfer": 12.087209
+    }
+  ],
+  "per_input": {
+    "eixoy": 5.922111656767879,
+    "voron": 17.495451911189775
+  },
+  "verdict": "Voron read 5.96 to 5.87 s, below the 0.10 s gate; timed transfer also varied.",
+  "reflection": "Both point and direction decoders offer only 0.66 s combined before accounting for timer and publication costs. Keep the general path.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.44374409800469455,
+        "transfer_s": 5.500647012755954,
+        "primary_metric": 5.944406505522229
+      },
+      "voron": {
+        "read_s": 5.9581387202405764,
+        "transfer_s": 11.298591826383852,
+        "primary_metric": 17.256846993900826
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.4435245922110746,
+        "transfer_s": 5.47858253605821,
+        "primary_metric": 5.922111656767879
+      },
+      "voron": {
+        "read_s": 5.874584788868062,
+        "transfer_s": 11.617427224731644,
+        "primary_metric": 17.495451911189775
+      }
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "exp": 4,
+  "title": "Index the wire for pair checks",
+  "commit": "2472d40",
+  "hypothesis": "Use a compact edge array during the quadratic pair scan, refreshing it only when edges might have changed.",
+  "intuition": "Use a compact edge array during the quadratic pair scan, refreshing it only when edges might have changed.",
+  "prediction": "Avoid most sequence traversal, cutting Voron load by about 2%; EixoY should be unchanged.",
+  "status": "discard",
+  "metric": 37.86845131226666,
+  "resource": 1.7250289916992188,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 14.310485,
+      "read": 0.701917,
+      "transfer": 13.608568
+    },
+    {
+      "input": "voron #1",
+      "value": 97.143736,
+      "read": 10.002408,
+      "transfer": 87.141328
+    },
+    {
+      "input": "eixoy #2",
+      "value": 14.816558,
+      "read": 0.736967,
+      "transfer": 14.079591
+    },
+    {
+      "input": "voron #2",
+      "value": 99.8375,
+      "read": 10.243846,
+      "transfer": 89.593654
+    }
+  ],
+  "per_input": {
+    "eixoy": 14.561323120191721,
+    "voron": 98.48140810782512
+  },
+  "verdict": "No speedup on either input; fingerprints match.",
+  "reflection": "Sequence walks are too small a share of total time for this snapshot to pay off."
+}

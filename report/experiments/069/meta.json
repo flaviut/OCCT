@@ -1,0 +1,70 @@
+{
+  "exp": 69,
+  "title": "Stream node, edge and face rows through the grid loop",
+  "commit": "0af3037",
+  "hypothesis": "Use contiguous rows across the node-distance and face passes instead of computing checked two-dimensional array offsets for each access.",
+  "intuition": "Use contiguous rows across the node-distance and face passes instead of computing checked two-dimensional array offsets for each access.",
+  "prediction": "Cut EixoY transfer by at least 3%, keeping arithmetic and UV seed order unchanged.",
+  "status": "keep",
+  "metric": 10.157422519350455,
+  "resource": 1.8855247497558594,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 5.800363,
+      "read": 0.422341,
+      "transfer": 5.378021
+    },
+    {
+      "input": "voron #1",
+      "value": 17.312515,
+      "read": 5.949753,
+      "transfer": 11.362762
+    },
+    {
+      "input": "eixoy #2",
+      "value": 5.954955,
+      "read": 0.436853,
+      "transfer": 5.518102
+    },
+    {
+      "input": "voron #2",
+      "value": 17.80083,
+      "read": 5.992932,
+      "transfer": 11.807898
+    }
+  ],
+  "per_input": {
+    "eixoy": 5.877150725365565,
+    "voron": 17.554974690595543
+  },
+  "verdict": "EixoY transfer 6.12 to 5.45 s; Voron transfer 11.28 to 11.58 s.",
+  "reflection": "Identical normalized shapes and labels. Confirm Voron impact with the combined clean stack before keeping the change.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.4371701216220065,
+        "transfer_s": 6.124073007100423,
+        "primary_metric": 6.561338493461986
+      },
+      "voron": {
+        "read_s": 5.8595445863821185,
+        "transfer_s": 11.279533895572772,
+        "primary_metric": 17.139198858346617
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.42953571780819344,
+        "transfer_s": 5.447611259638668,
+        "primary_metric": 5.877150725365565
+      },
+      "voron": {
+        "read_s": 5.9713034712528215,
+        "transfer_s": 11.583191904405103,
+        "primary_metric": 17.554974690595543
+      }
+    }
+  },
+  "patch": "0022-stream-projection-grid-rows.patch"
+}

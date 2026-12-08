@@ -1,0 +1,80 @@
+commit b48fba3c7ab15c8820ef54543808aa9b269dcb96
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 00:36:22 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 00:36:22 2026 -0500
+
+    Unroll common B-spline pole dimensions
+    
+    Fixed coordinate counts should reduce loop overhead in the basis
+    accumulation used by STEP geometry transfer.
+
+diff --git a/src/FoundationClasses/TKMath/BSplCLib/BSplCLib.cxx b/src/FoundationClasses/TKMath/BSplCLib/BSplCLib.cxx
+index bb55978356..b4fb48a1df 100644
+--- a/src/FoundationClasses/TKMath/BSplCLib/BSplCLib.cxx
++++ b/src/FoundationClasses/TKMath/BSplCLib/BSplCLib.cxx
+@@ -63,6 +63,7 @@ namespace
+ {
+ //==================================================================================================
+ 
++template <size_t TheDimension = 0>
+ void evalControlPolygon(const size_t  theDegree,
+                         const size_t  theDimension,
+                         const double* thePoles,
+@@ -70,8 +71,9 @@ void evalControlPolygon(const size_t  theDegree,
+                         const double* theOrigin,
+                         double*       theResult)
+ {
+-  // Accumulate coordinates together for contiguous access to each pole.
+-  std::fill_n(theResult, theDimension, 0.0);
++  // A fixed dimension lets the compiler unroll common 2D and 3D pole layouts.
++  const size_t aDimension = TheDimension == 0 ? theDimension : TheDimension;
++  std::fill_n(theResult, aDimension, 0.0);
+   for (size_t aPole = 0; aPole <= theDegree; ++aPole)
+   {
+     const double aWeight = theWeights[aPole];
+@@ -79,13 +81,13 @@ void evalControlPolygon(const size_t  theDegree,
+     {
+       continue;
+     }
+-    const double* aPoleData = thePoles + aPole * theDimension;
+-    for (size_t aCoordinate = 0; aCoordinate < theDimension; ++aCoordinate)
++    const double* aPoleData = thePoles + aPole * aDimension;
++    for (size_t aCoordinate = 0; aCoordinate < aDimension; ++aCoordinate)
+     {
+       theResult[aCoordinate] += aWeight * (aPoleData[aCoordinate] - theOrigin[aCoordinate]);
+     }
+   }
+-  for (size_t aCoordinate = 0; aCoordinate < theDimension; ++aCoordinate)
++  for (size_t aCoordinate = 0; aCoordinate < aDimension; ++aCoordinate)
+   {
+     theResult[aCoordinate] += theOrigin[aCoordinate];
+   }
+@@ -1302,12 +1304,21 @@ void BSplCLib::Bohm(const double U,
+         &anOrigin[0]);
+       if (hasValue)
+       {
+-        evalControlPolygon(static_cast<size_t>(aDegree),
+-                           aDimension,
+-                           &Poles,
+-                           &(*aBasis)(aDegree + 1, 1),
+-                           anOrigin,
+-                           aResult);
++        const double* aWeights = &(*aBasis)(aDegree + 1, 1);
++        switch (aDimension)
++        {
++          case 2:
++            evalControlPolygon<2>(aDegree, aDimension, &Poles, aWeights, anOrigin, aResult);
++            break;
++          case 3:
++            evalControlPolygon<3>(aDegree, aDimension, &Poles, aWeights, anOrigin, aResult);
++            break;
++          case 4:
++            evalControlPolygon<4>(aDegree, aDimension, &Poles, aWeights, anOrigin, aResult);
++            break;
++          default:
++            evalControlPolygon(aDegree, aDimension, &Poles, aWeights, anOrigin, aResult);
++        }
+       }
+     }
+     else if (isFirstClamped || isLastClamped)

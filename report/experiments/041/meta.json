@@ -1,0 +1,43 @@
+{
+  "exp": 41,
+  "title": "Intern STEP type names across reader stages",
+  "commit": "726bb77",
+  "hypothesis": "Replace repeated temporary type-name string allocations in record conversion with an address lookup and content guard.",
+  "intuition": "Replace repeated temporary type-name string allocations in record conversion with an address lookup and content guard.",
+  "prediction": "Reduce Voron reader time by at least 4% and preserve both models.",
+  "status": "discard",
+  "metric": 13.228014590054887,
+  "resource": 1.8507537841796875,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 7.280478,
+      "read": 0.67305,
+      "transfer": 6.607428
+    },
+    {
+      "input": "voron #1",
+      "value": 24.068714,
+      "read": 9.896219,
+      "transfer": 14.172496
+    },
+    {
+      "input": "eixoy #2",
+      "value": 7.307215,
+      "read": 0.665871,
+      "transfer": 6.641344
+    },
+    {
+      "input": "voron #2",
+      "value": 23.911895,
+      "read": 9.846679,
+      "transfer": 14.065217
+    }
+  ],
+  "per_input": {
+    "eixoy": 7.293834248786435,
+    "voron": 23.990176363524927
+  },
+  "verdict": "Type interning left both totals flat. Voron read improved only about 0.3%; both imports passed.",
+  "reflection": "The address cache does not offset scanner interning and adds a second key table."
+}

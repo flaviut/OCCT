@@ -1,0 +1,14 @@
+read_s=0.691517255
+transfer_s=13.413310620
+free_roots=1 top_level=48 definitions=42 leaf_occurrences=95 compound_occurrences=8 face_occurrences=5041
+sample=5041 unique_sample=3085 located_sample=0
+legacy_shape_getcolor_s=0.135593996
+legacy_calls=13197 gen=0 surf=1926 curv=0 none=3115
+search_only_s=0.148562303
+search_calls=13197 search_found=13197 labels_before=1547 labels_after_legacy=3254 labels_after_search=3254
+label_getcolor_and_compare_s=0.000321815
+by_label_calls=13197 gen=0 surf=1926 curv=0 none=3115
+color_mismatches=0
+find_shape_once_per_face_s=0.036758279
+find_main_shape_once_per_face_s=0.016404176
+find_shape_hits=0 find_main_shape_hits=5041

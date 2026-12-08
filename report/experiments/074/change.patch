@@ -1,0 +1,97 @@
+commit 54ef30df460eb6f7cb755f6687913a69e1d3a455
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 15:52:25 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 15:52:25 2026 -0500
+
+    Read common STEP triples together
+    
+    Check the list size once for point and direction triples. Preserve
+    the general reader and its diagnostics for other lists.
+
+diff --git a/src/DataExchange/TKDESTEP/RWStepGeom/RWStepGeom_RWCartesianPoint.cxx b/src/DataExchange/TKDESTEP/RWStepGeom/RWStepGeom_RWCartesianPoint.cxx
+index e7959d9501..9c52d7e587 100644
+--- a/src/DataExchange/TKDESTEP/RWStepGeom/RWStepGeom_RWCartesianPoint.cxx
++++ b/src/DataExchange/TKDESTEP/RWStepGeom/RWStepGeom_RWCartesianPoint.cxx
+@@ -57,7 +57,13 @@ void RWStepGeom_RWCartesianPoint::ReadStep(const occ::handle<StepData_StepReader
+   // --- own field : coordinates ---
+   //  OPTIMISED : X Y Z directly read and set
+ 
+-  //	occ::handle<NCollection_HArray1<double>> aCoordinates;
++  double aCoords[3];
++  if (data->TryReadTriple(num, 2, aCoords))
++  {
++    ent->Init3D(aName, aCoords[0], aCoords[1], aCoords[2]);
++    return;
++  }
++
+   double aCoordinatesItem;
+   int    nsub2, nbcoord = 0;
+   double XYZ[3] = {0., 0., 0.};
+diff --git a/src/DataExchange/TKDESTEP/RWStepGeom/RWStepGeom_RWDirection.cxx b/src/DataExchange/TKDESTEP/RWStepGeom/RWStepGeom_RWDirection.cxx
+index c11e5f7639..59b44763a6 100644
+--- a/src/DataExchange/TKDESTEP/RWStepGeom/RWStepGeom_RWDirection.cxx
++++ b/src/DataExchange/TKDESTEP/RWStepGeom/RWStepGeom_RWDirection.cxx
+@@ -52,6 +52,13 @@ void RWStepGeom_RWDirection::ReadStep(const occ::handle<StepData_StepReaderData>
+ 
+   // --- own field : directionRatios ---
+ 
++  double aCoords[3];
++  if (data->TryReadTriple(num, 2, aCoords))
++  {
++    ent->Init3D(aName, aCoords[0], aCoords[1], aCoords[2]);
++    return;
++  }
++
+   double aCoordinatesItem;
+   int    aNSub2, aNbCoord = 0;
+   double aXYZ[3] = {0., 0., 0.};
+diff --git a/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.cxx b/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.cxx
+index 8f16dbc316..cfa495291b 100644
+--- a/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.cxx
++++ b/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.cxx
+@@ -703,6 +703,30 @@ bool StepData_StepReaderData::CheckNbParams(const int                     num,
+ 
+ //=================================================================================================
+ 
++bool StepData_StepReaderData::TryReadTriple(int theRecord,
++                                            int theParam,
++                                            double (&theValues)[3]) const
++{
++  const int aList = SubListNumber(theRecord, theParam, false);
++  if (aList <= 0 || NbParams(aList) != 3)
++  {
++    return false;
++  }
++  for (int i = 0; i < 3; ++i)
++  {
++    const auto& aParam = Param(aList, i + 1);
++    const auto  aType  = aParam.ParamType();
++    if (aType != Interface_ParamReal && aType != Interface_ParamInteger)
++    {
++      return false;
++    }
++    theValues[i] = Fastof(aParam.CValue());
++  }
++  return true;
++}
++
++//=================================================================================================
++
+ bool StepData_StepReaderData::ReadSubList(const int                     num,
+                                           const int                     nump,
+                                           const char* const             mess,
+diff --git a/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.hxx b/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.hxx
+index fefe052ad7..818680cc2c 100644
+--- a/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.hxx
++++ b/src/DataExchange/TKDESTEP/StepData/StepData_StepReaderData.hxx
+@@ -91,6 +91,9 @@ public:
+   //! is not for the last parameter
+   Standard_EXPORT int SubListNumber(const int num, const int nump, const bool aslast) const;
+ 
++  //! Read three numeric list items without issuing diagnostics on failure.
++  Standard_EXPORT bool TryReadTriple(int theRecord, int theParam, double (&theValues)[3]) const;
++
+   //! Returns True if <num> corresponds to a Complex Type Entity
+   //! (as can be defined by ANDOR Express clause)
+   Standard_EXPORT bool IsComplex(const int num) const;

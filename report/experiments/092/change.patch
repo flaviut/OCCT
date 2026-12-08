@@ -1,0 +1,220 @@
+commit 607b0fb1b180a232604c9058ae5b4f5d1b18e1fb
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 18:38:57 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 18:38:57 2026 -0500
+
+    Avoid listing shares for STEP existence checks
+    
+    Keep model and replacement dispatch for forward queries. Native
+    edge, oriented edge and loop checks only need to know whether a
+    share exists; all other cases keep the existing list traversal.
+
+diff --git a/src/DataExchange/TKDESTEP/RWStepAP214/RWStepAP214_GeneralModule.cxx b/src/DataExchange/TKDESTEP/RWStepAP214/RWStepAP214_GeneralModule.cxx
+index c4214f9cc9..f90e8ba5fd 100644
+--- a/src/DataExchange/TKDESTEP/RWStepAP214/RWStepAP214_GeneralModule.cxx
++++ b/src/DataExchange/TKDESTEP/RWStepAP214/RWStepAP214_GeneralModule.cxx
+@@ -1472,6 +1472,45 @@ void RWStepAP214_GeneralModule::FillShared (const occ::handle<Interface_Interfac
+ 
+ //=================================================================================================
+ 
++bool RWStepAP214_GeneralModule::HasShared(const occ::handle<Interface_InterfaceModel>& theModel,
++                                          const int                                    theCase,
++                                          const occ::handle<Standard_Transient>& theEntity) const
++{
++  if (theCase == 116 && occ::is_instance<StepShape_EdgeCurve>(theEntity))
++  {
++    const auto* anEdge = static_cast<const StepShape_EdgeCurve*>(theEntity.get());
++    return !anEdge->EdgeStart().IsNull() || !anEdge->EdgeEnd().IsNull()
++           || !anEdge->EdgeGeometry().IsNull();
++  }
++  if (theCase == 181 && occ::is_instance<StepShape_OrientedEdge>(theEntity))
++  {
++    return !static_cast<const StepShape_OrientedEdge*>(theEntity.get())->EdgeElement().IsNull();
++  }
++  if (theCase == 117 && occ::is_instance<StepShape_EdgeLoop>(theEntity))
++  {
++    const auto aList = static_cast<const StepShape_EdgeLoop*>(theEntity.get())->EdgeList();
++    if (aList.IsNull())
++    {
++      return false;
++    }
++    if (aList->Lower() == 1)
++    {
++      for (const auto& anEdge : aList->Array1())
++      {
++        if (!anEdge.IsNull())
++        {
++          return true;
++        }
++      }
++      return false;
++    }
++  }
++
++  Interface_EntityIterator anIter;
++  FillShared(theModel, theCase, theEntity, anIter);
++  return anIter.NbEntities() > 0;
++}
++
+ void RWStepAP214_GeneralModule::FillSharedCase(const int                              CN,
+                                                const occ::handle<Standard_Transient>& ent,
+                                                Interface_EntityIterator&              iter) const
+diff --git a/src/DataExchange/TKDESTEP/RWStepAP214/RWStepAP214_GeneralModule.pxx b/src/DataExchange/TKDESTEP/RWStepAP214/RWStepAP214_GeneralModule.pxx
+index 68b1d1de0b..3cad788852 100644
+--- a/src/DataExchange/TKDESTEP/RWStepAP214/RWStepAP214_GeneralModule.pxx
++++ b/src/DataExchange/TKDESTEP/RWStepAP214/RWStepAP214_GeneralModule.pxx
+@@ -73,6 +73,11 @@ public:
+     const Interface_ShareTool&             shares) const override;
+ 
+   DEFINE_STANDARD_RTTIEXT(RWStepAP214_GeneralModule, StepData_GeneralModule)
++
++private:
++  Standard_HIDDEN bool HasShared(const occ::handle<Interface_InterfaceModel>& theModel,
++                                 int                                         theCase,
++                                 const occ::handle<Standard_Transient>&      theEntity) const override;
+ };
+ 
+ #endif // _RWStepAP214_GeneralModule_HeaderFile
+diff --git a/src/DataExchange/TKXSBase/Interface/Interface_GeneralModule.cxx b/src/DataExchange/TKXSBase/Interface/Interface_GeneralModule.cxx
+index 4a9ce6f977..a613019c3e 100644
+--- a/src/DataExchange/TKXSBase/Interface/Interface_GeneralModule.cxx
++++ b/src/DataExchange/TKXSBase/Interface/Interface_GeneralModule.cxx
+@@ -40,6 +40,15 @@ void Interface_GeneralModule::FillShared(const occ::handle<Interface_InterfaceMo
+   FillSharedCase(casenum, ent, iter);
+ } // Par defaut, model ne sert pas
+ 
++bool Interface_GeneralModule::HasShared(const occ::handle<Interface_InterfaceModel>& theModel,
++                                        const int                                    theCase,
++                                        const occ::handle<Standard_Transient>& theEntity) const
++{
++  Interface_EntityIterator anIter;
++  FillShared(theModel, theCase, theEntity, anIter);
++  return anIter.NbEntities() > 0;
++}
++
+ void Interface_GeneralModule::Share(Interface_EntityIterator&              iter,
+                                     const occ::handle<Standard_Transient>& shared) const
+ {
+diff --git a/src/DataExchange/TKXSBase/Interface/Interface_GeneralModule.hxx b/src/DataExchange/TKXSBase/Interface/Interface_GeneralModule.hxx
+index 72d6e3f220..02694f9e35 100644
+--- a/src/DataExchange/TKXSBase/Interface/Interface_GeneralModule.hxx
++++ b/src/DataExchange/TKXSBase/Interface/Interface_GeneralModule.hxx
+@@ -209,6 +209,14 @@ public:
+     const Interface_ShareTool&             shares) const;
+ 
+   DEFINE_STANDARD_RTTIEXT(Interface_GeneralModule, Standard_Transient)
++
++private:
++  friend class Interface_Graph;
++
++  //! Equivalent to testing whether FillShared produces a nonempty list.
++  Standard_EXPORT virtual bool HasShared(const occ::handle<Interface_InterfaceModel>& theModel,
++                                         int                                          theCase,
++                                         const occ::handle<Standard_Transient>& theEntity) const;
+ };
+ 
+ #endif // _Interface_GeneralModule_HeaderFile
+diff --git a/src/DataExchange/TKXSBase/Interface/Interface_Graph.cxx b/src/DataExchange/TKXSBase/Interface/Interface_Graph.cxx
+index 5af0000c00..fefc9c4eee 100644
+--- a/src/DataExchange/TKXSBase/Interface/Interface_Graph.cxx
++++ b/src/DataExchange/TKXSBase/Interface/Interface_Graph.cxx
+@@ -563,27 +563,40 @@ bool Interface_Graph::HasShareErrors(const occ::handle<Standard_Transient>& ent)
+   return theflags.Value(num, Graph_ShareError);
+ }
+ 
+-Interface_EntityIterator Interface_Graph::Shareds(const occ::handle<Standard_Transient>& ent) const
++bool Interface_Graph::selectShared(const occ::handle<Standard_Transient>& theEntity,
++                                   occ::handle<Standard_Transient>&       theContent,
++                                   occ::handle<Interface_GeneralModule>&  theModule,
++                                   int&                                   theCase) const
+ {
+-  Interface_EntityIterator iter;
+-  int                      num = EntityNumber(ent);
+-  if (!num)
++  const int aNumber = EntityNumber(theEntity);
++  if (aNumber == 0)
+   {
+-    return iter;
++    return false;
+   }
+ 
+-  occ::handle<Standard_Transient> aCurEnt = ent;
+-  if (themodel->IsRedefinedContent(num))
+-  {
+-    aCurEnt = themodel->ReportEntity(num)->Content();
+-  }
++  const auto aReport = themodel->ReportEntity(aNumber);
++  theContent = !aReport.IsNull() && aReport->HasNewContent() ? aReport->Content() : theEntity;
++  return themodel->GTool()->Select(theContent, theModule, theCase);
++}
+ 
+-  // if (num == 0)  throw Standard_DomainError("Interface : Shareds");
+-  occ::handle<Interface_GeneralModule> module;
+-  int                                  CN;
+-  if (themodel->GTool()->Select(aCurEnt, module, CN))
++bool Interface_Graph::HasShared(const occ::handle<Standard_Transient>& theEntity) const
++{
++  occ::handle<Standard_Transient>      aContent;
++  occ::handle<Interface_GeneralModule> aModule;
++  int                                  aCase;
++  return selectShared(theEntity, aContent, aModule, aCase)
++         && aModule->HasShared(themodel, aCase, aContent);
++}
++
++Interface_EntityIterator Interface_Graph::Shareds(const occ::handle<Standard_Transient>& ent) const
++{
++  Interface_EntityIterator             iter;
++  occ::handle<Standard_Transient>      aContent;
++  occ::handle<Interface_GeneralModule> aModule;
++  int                                  aCase;
++  if (selectShared(ent, aContent, aModule, aCase))
+   {
+-    module->FillShared(themodel, CN, aCurEnt, iter);
++    aModule->FillShared(themodel, aCase, aContent, iter);
+   }
+   return iter;
+ }
+diff --git a/src/DataExchange/TKXSBase/Interface/Interface_Graph.hxx b/src/DataExchange/TKXSBase/Interface/Interface_Graph.hxx
+index fdea967780..a11bc436ca 100644
+--- a/src/DataExchange/TKXSBase/Interface/Interface_Graph.hxx
++++ b/src/DataExchange/TKXSBase/Interface/Interface_Graph.hxx
+@@ -34,6 +34,7 @@
+ #include <NCollection_HSequence.hxx>
+ 
+ class Interface_GeneralLib;
++class Interface_GeneralModule;
+ class Interface_Protocol;
+ class Interface_GTool;
+ class Standard_Transient;
+@@ -268,6 +269,14 @@ protected:
+   occ::handle<NCollection_HArray1<NCollection_List<int>>> thesharings;
+ 
+ private:
++  friend class Interface_ShareTool;
++
++  Standard_EXPORT bool HasShared(const occ::handle<Standard_Transient>& theEntity) const;
++  bool                 selectShared(const occ::handle<Standard_Transient>& theEntity,
++                                    occ::handle<Standard_Transient>&       theContent,
++                                    occ::handle<Interface_GeneralModule>&  theModule,
++                                    int&                                   theCase) const;
++
+   //! Performs the Evaluation of the Graph, from an initial Library,
+   //! either defined through a Protocol, or given dierctly
+   //! Called by the non-empty Constructors
+diff --git a/src/DataExchange/TKXSBase/Interface/Interface_ShareTool.cxx b/src/DataExchange/TKXSBase/Interface/Interface_ShareTool.cxx
+index 9d8bcc8ea1..a377133cf9 100644
+--- a/src/DataExchange/TKXSBase/Interface/Interface_ShareTool.cxx
++++ b/src/DataExchange/TKXSBase/Interface/Interface_ShareTool.cxx
+@@ -108,10 +108,7 @@ Interface_EntityIterator Interface_ShareTool::RootEntities() const
+ 
+ bool Interface_ShareTool::IsShared(const occ::handle<Standard_Transient>& ent) const
+ {
+-  const Interface_Graph&                                              thegraph = theHGraph->Graph();
+-  occ::handle<NCollection_HSequence<occ::handle<Standard_Transient>>> list =
+-    thegraph.GetShareds(ent);
+-  return (!list.IsNull() && list->Length() > 0);
++  return theHGraph->Graph().HasShared(ent);
+ }
+ 
+ Interface_EntityIterator Interface_ShareTool::Shareds(

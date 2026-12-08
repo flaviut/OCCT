@@ -1,0 +1,69 @@
+{
+  "exp": 86,
+  "title": "Borrow bound STEP entities during validation",
+  "commit": "3fa881c",
+  "hypothesis": "ReadEntity holds an extra reference while checking the type of every STEP reference. BoundEntity already returns a const reference to reader-owned storage.",
+  "intuition": "ReadEntity holds an extra reference while checking the type of every STEP reference. BoundEntity already returns a const reference to reader-owned storage.",
+  "prediction": "Save 0.05 s Voron read time without changing successful output handles or diagnostics; preserve this one-line simplification if performance is equivalent.",
+  "status": "discard",
+  "metric": 7.930631749525413,
+  "resource": 1.8340187072753906,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 4.014333,
+      "read": 0.43672,
+      "transfer": 3.577613
+    },
+    {
+      "input": "voron #1",
+      "value": 15.764732,
+      "read": 5.956481,
+      "transfer": 9.808251
+    },
+    {
+      "input": "eixoy #2",
+      "value": 3.95091,
+      "read": 0.427772,
+      "transfer": 3.523138
+    },
+    {
+      "input": "voron #2",
+      "value": 15.821003,
+      "read": 6.108722,
+      "transfer": 9.712281
+    }
+  ],
+  "per_input": {
+    "eixoy": 3.9824952470819097,
+    "voron": 15.792842437832276
+  },
+  "verdict": "Voron read was 5.99 \u2192 6.03 s, missing the 0.05 s savings gate. EixoY read fell 0.447 \u2192 0.432 s. Both geometry and diagnostic checks passed.",
+  "reflection": "A single borrowed handle does not measurably improve the serial reader. Whole chunks or an algorithmic change are needed.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.4470991518455386,
+        "transfer_s": 3.585689347347452,
+        "primary_metric": 4.032817943407562
+      },
+      "voron": {
+        "read_s": 5.991661143148618,
+        "transfer_s": 9.661391668776089,
+        "primary_metric": 15.65414983235212
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.43222284511580367,
+        "transfer_s": 3.550271019175015,
+        "primary_metric": 3.9824952470819097
+      },
+      "voron": {
+        "read_s": 6.032121229491496,
+        "transfer_s": 9.760148043474084,
+        "primary_metric": 15.792842437832276
+      }
+    }
+  }
+}

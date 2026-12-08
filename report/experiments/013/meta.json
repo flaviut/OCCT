@@ -1,0 +1,44 @@
+{
+  "exp": 13,
+  "title": "Check the live spline representation",
+  "commit": "5d4a92d",
+  "hypothesis": "Do not retain an obsolete evaluation representation in the adaptor.",
+  "intuition": "Do not retain an obsolete evaluation representation in the adaptor.",
+  "prediction": "Preserve the measured speedup with live spline edits and representation replacement handled.",
+  "status": "keep",
+  "metric": 31.600691592962274,
+  "resource": 1.7258567810058594,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 11.110926,
+      "read": 0.648251,
+      "transfer": 10.462675
+    },
+    {
+      "input": "voron #1",
+      "value": 90.121561,
+      "read": 9.742631,
+      "transfer": 80.37893
+    },
+    {
+      "input": "eixoy #2",
+      "value": 11.059838,
+      "read": 0.651061,
+      "transfer": 10.408778
+    },
+    {
+      "input": "voron #2",
+      "value": 90.044797,
+      "read": 9.760363,
+      "transfer": 80.284434
+    }
+  ],
+  "per_input": {
+    "eixoy": 11.085352569494036,
+    "voron": 90.08317082323485
+  },
+  "verdict": "Final stack passed exact output checks; bracketed baseline comparison gives EixoY 20.4% and Voron 6.0% faster.",
+  "reflection": "Keep live representation handling with the bounded span cache.",
+  "patch": "patches/0005-use-live-spline-representation.patch"
+}

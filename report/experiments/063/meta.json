@@ -1,0 +1,69 @@
+{
+  "exp": 63,
+  "title": "Avoid temporary STEP type-name allocations",
+  "commit": "eff0221",
+  "hypothesis": "Look up each record type by string view and allocate an owned type name only on a miss.",
+  "intuition": "Look up each record type by string view and allocate an owned type name only on a miss.",
+  "prediction": "Save at least 3% of matched Voron read time with identical type numbering and diagnostics.",
+  "status": "discard",
+  "metric": 10.95168458941837,
+  "resource": 1.884521484375,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 7.050714,
+      "read": 0.439948,
+      "transfer": 6.610765
+    },
+    {
+      "input": "voron #1",
+      "value": 17.180792,
+      "read": 5.61337,
+      "transfer": 11.567422
+    },
+    {
+      "input": "eixoy #2",
+      "value": 6.902979,
+      "read": 0.42774,
+      "transfer": 6.475239
+    },
+    {
+      "input": "voron #2",
+      "value": 17.203265,
+      "read": 5.705748,
+      "transfer": 11.497517
+    }
+  ],
+  "per_input": {
+    "eixoy": 6.976455452234036,
+    "voron": 17.192024827979978
+  },
+  "verdict": "Voron read changed from 5.69 to 5.66 s and total from 17.15 to 17.19 s.",
+  "reflection": "The duplicate name index adds complexity for no repeatable full-reader gain.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.43817250877822084,
+        "transfer_s": 6.586878201314336,
+        "primary_metric": 7.025292962289259
+      },
+      "voron": {
+        "read_s": 5.689801337426027,
+        "transfer_s": 11.461364961502888,
+        "primary_metric": 17.151262594357476
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.4338010575367469,
+        "transfer_s": 6.542651094765409,
+        "primary_metric": 6.976455452234036
+      },
+      "voron": {
+        "read_s": 5.6593705171829845,
+        "transfer_s": 11.532416533024378,
+        "primary_metric": 17.192024827979978
+      }
+    }
+  }
+}

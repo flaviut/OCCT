@@ -1,0 +1,103 @@
+commit 167650ff976bdf64a7210b8532fca468c6e211ff
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 13:51:02 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 13:51:02 2026 -0500
+
+    Cache STEP module and case together
+    
+    Use one entry per dynamic type instead of hashing the type again
+    for the case number during graph construction and validation.
+
+diff --git a/src/DataExchange/TKXSBase/Interface/Interface_GTool.cxx b/src/DataExchange/TKXSBase/Interface/Interface_GTool.cxx
+index ae3323f8c8..3d3bb1769b 100644
+--- a/src/DataExchange/TKXSBase/Interface/Interface_GTool.cxx
++++ b/src/DataExchange/TKXSBase/Interface/Interface_GTool.cxx
+@@ -39,8 +39,7 @@ Interface_GTool::Interface_GTool(const occ::handle<Interface_Protocol>& proto, c
+ {
+   if (nb > 0)
+   {
+-    thentnum.ReSize(nb);
+-    thentmod.ReSize(nb);
++    mySelections.ReSize(nb);
+   }
+ }
+ 
+@@ -100,19 +99,17 @@ Interface_GeneralLib& Interface_GTool::Lib()
+ 
+ void Interface_GTool::Reservate(const int nb, const bool enforce)
+ {
+-  const size_t aNbBuckets = thentnum.NbBuckets();
++  const size_t aNbBuckets = mySelections.NbBuckets();
+   if (aNbBuckets < static_cast<size_t>(nb) && !enforce)
+   {
+     return;
+   }
+-  thentnum.ReSize(static_cast<size_t>(nb));
+-  thentmod.ReSize(static_cast<size_t>(nb));
++  mySelections.ReSize(static_cast<size_t>(nb));
+ }
+ 
+ void Interface_GTool::ClearEntities()
+ {
+-  thentnum.Clear();
+-  thentmod.Clear();
++  mySelections.Clear();
+ }
+ 
+ //=================================================================================================
+@@ -123,18 +120,19 @@ bool Interface_GTool::Select(const occ::handle<Standard_Transient>& ent,
+                              const bool                             enforce)
+ {
+   const occ::handle<Standard_Type>& aType = ent->DynamicType();
+-  int                               num   = thentmod.FindIndex(aType); // (ent);
+-  if (num == 0 || enforce)
++  if (!enforce)
+   {
+-    if (thelib.Select(ent, gmod, CN))
++    if (const auto* aSelection = mySelections.Seek(aType))
+     {
+-      num = thentmod.Add(aType, gmod);
+-      thentnum.Bind(aType, CN);
++      gmod = aSelection->Module;
++      CN   = aSelection->Case;
+       return true;
+     }
++  }
++  if (!thelib.Select(ent, gmod, CN))
++  {
+     return false;
+   }
+-  gmod = occ::down_cast<Interface_GeneralModule>(thentmod.FindFromKey(aType));
+-  CN   = thentnum.Find(aType);
++  mySelections.Bind(aType, Selection{gmod, CN});
+   return true;
+ }
+diff --git a/src/DataExchange/TKXSBase/Interface/Interface_GTool.hxx b/src/DataExchange/TKXSBase/Interface/Interface_GTool.hxx
+index ea6bed992c..4f38085680 100644
+--- a/src/DataExchange/TKXSBase/Interface/Interface_GTool.hxx
++++ b/src/DataExchange/TKXSBase/Interface/Interface_GTool.hxx
+@@ -24,7 +24,6 @@
+ #include <Standard_Transient.hxx>
+ #include <Standard_Integer.hxx>
+ #include <NCollection_DataMap.hxx>
+-#include <NCollection_IndexedDataMap.hxx>
+ class Interface_Protocol;
+ class Interface_SignType;
+ class Interface_InterfaceModel;
+@@ -100,9 +99,12 @@ private:
+   occ::handle<Interface_Protocol>                           theproto;
+   occ::handle<Interface_SignType>                           thesign;
+   Interface_GeneralLib                                      thelib;
+-  NCollection_DataMap<occ::handle<Standard_Transient>, int> thentnum;
+-  NCollection_IndexedDataMap<occ::handle<Standard_Transient>, occ::handle<Standard_Transient>>
+-    thentmod;
++  struct Selection
++  {
++    occ::handle<Interface_GeneralModule> Module;
++    int Case;
++  };
++  NCollection_DataMap<occ::handle<Standard_Transient>, Selection> mySelections;
+ };
+ 
+ #endif // _Interface_GTool_HeaderFile

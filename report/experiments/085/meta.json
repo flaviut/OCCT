@@ -1,0 +1,69 @@
+{
+  "exp": 85,
+  "title": "Avoid an extra child handle copy in TopoDS_Builder::Add",
+  "commit": "51cb523",
+  "hypothesis": "The renewed Voron profile puts TopoDS_Builder::Add near the top of self time. Untransformed parents do not need a temporary child or its reference increments.",
+  "intuition": "The renewed Voron profile puts TopoDS_Builder::Add near the top of self time. Untransformed parents do not need a temporary child or its reference increments.",
+  "prediction": "Save at least 0.15 s of Voron transfer, with no change in shape compatibility, freezing or relative placements.",
+  "status": "discard",
+  "metric": 7.802884474052415,
+  "resource": 1.8404922485351562,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 3.99121,
+      "read": 0.432134,
+      "transfer": 3.559076
+    },
+    {
+      "input": "voron #1",
+      "value": 15.175849,
+      "read": 5.798153,
+      "transfer": 9.377695
+    },
+    {
+      "input": "eixoy #2",
+      "value": 3.947648,
+      "read": 0.423217,
+      "transfer": 3.52443
+    },
+    {
+      "input": "voron #2",
+      "value": 15.50332,
+      "read": 6.000278,
+      "transfer": 9.503041
+    }
+  ],
+  "per_input": {
+    "eixoy": 3.9693692413379735,
+    "voron": 15.338710614607734
+  },
+  "verdict": "Voron transfer fell 9.55 \u2192 9.44 s, below the 0.15 s gate. EixoY transfer was flat. Both import comparisons and 86 topology tests passed.",
+  "reflection": "Handle traffic is spread over solid workers. The gain does not justify a second insertion path.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.4528347501760438,
+        "transfer_s": 3.545931432851458,
+        "primary_metric": 3.998778214129285
+      },
+      "voron": {
+        "read_s": 5.982811808135118,
+        "transfer_s": 9.548103730132807,
+        "primary_metric": 15.53096973938369
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.42765225952635866,
+        "transfer_s": 3.541710635650519,
+        "primary_metric": 3.9693692413379735
+      },
+      "voron": {
+        "read_s": 5.898349759596661,
+        "transfer_s": 9.44015996000571,
+        "primary_metric": 15.338710614607734
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+commit 6fa13ac319de2b9a3ece123449c64d58d9100e22
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 11:33:59 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 11:33:59 2026 -0500
+
+    Check axial cylinder edges at their endpoints
+    
+    An axial pcurve maps to an affine 3D line. Its squared deviation
+    from another line is convex and attains its maximum at an endpoint.
+
+diff --git a/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx b/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
+index c4e361e0b8..fd7dbf3045 100644
+--- a/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
++++ b/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
+@@ -1240,7 +1240,12 @@ bool GeomLib_CheckCurveOnSurface_TargetFunc::ElementaryMaximum(double& theBestVa
+ {
+   const GeomAbs_CurveType aType1 = myCurve1.GetType();
+   const GeomAbs_CurveType aType2 = myCurve2.GetType();
+-  if (aType1 == GeomAbs_Line && aType2 == GeomAbs_Line)
++  // A line in the axial direction of a cylinder maps to an affine 3D curve.
++  const auto* aCoS = dynamic_cast<const Adaptor3d_CurveOnSurface*>(&myCurve2);
++  const bool isCylinderAxis = aCoS != nullptr && aCoS->GetSurface()->GetType() == GeomAbs_Cylinder
++                              && aCoS->GetCurve()->GetType() == GeomAbs_Line
++                              && aCoS->GetCurve()->Line().Direction().X() == 0.0;
++  if (aType1 == GeomAbs_Line && (aType2 == GeomAbs_Line || isCylinderAxis))
+   {
+     double aFirstValue = RealLast(), aLastValue = RealLast();
+     if (!Value(myDomain.Min, aFirstValue) || !Value(myDomain.Max, aLastValue))

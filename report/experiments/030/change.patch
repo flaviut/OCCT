@@ -1,0 +1,140 @@
+commit 254fdb534897e01b4c46aa3b34cf56dc7735afcb
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 12:06:00 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 12:06:00 2026 -0500
+
+    Seed Brent refinement with sampled minima
+    
+    Interval sampling already identifies the best known point in each
+    bracket. Reuse it as the initial guess rather than starting over.
+
+diff --git a/src/FoundationClasses/TKMath/MathOpt/MathOpt_Brent.hxx b/src/FoundationClasses/TKMath/MathOpt/MathOpt_Brent.hxx
+index 17fc78c2a1..a0acceff46 100644
+--- a/src/FoundationClasses/TKMath/MathOpt/MathOpt_Brent.hxx
++++ b/src/FoundationClasses/TKMath/MathOpt/MathOpt_Brent.hxx
+@@ -41,18 +41,20 @@ using namespace MathUtils;
+ //! @param theFunc function to minimize
+ //! @param theLower lower bound of search interval
+ //! @param theUpper upper bound of search interval
++//! @param theInitial starting point in the interval
+ //! @param theConfig solver configuration
+ //! @return result containing minimum location and value
+ template <typename Function>
+ ScalarResult Brent(Function&     theFunc,
+                    double        theLower,
+                    double        theUpper,
+-                   const Config& theConfig = Config())
++                   double        theInitial,
++                   const Config& theConfig)
+ {
+   ScalarResult aResult;
+ 
+   if (!Utils::IsValidConfig(theConfig) || !std::isfinite(theLower) || !std::isfinite(theUpper)
+-      || theLower >= theUpper)
++      || theLower >= theUpper || !(theLower <= theInitial && theInitial <= theUpper))
+   {
+     aResult.Status = Status::InvalidInput;
+     return aResult;
+@@ -61,8 +63,7 @@ ScalarResult Brent(Function&     theFunc,
+   double aA = theLower;
+   double aB = theUpper;
+ 
+-  // Initial point using golden section
+-  double aX = aA + MathUtils::THE_GOLDEN_SECTION * (aB - aA);
++  double aX = theInitial;
+   double aW = aX;
+   double aV = aX;
+ 
+@@ -214,6 +215,19 @@ ScalarResult Brent(Function&     theFunc,
+   return aResult;
+ }
+ 
++template <typename Function>
++ScalarResult Brent(Function&     theFunc,
++                   double        theLower,
++                   double        theUpper,
++                   const Config& theConfig = Config())
++{
++  return Brent(theFunc,
++               theLower,
++               theUpper,
++               theLower + MathUtils::THE_GOLDEN_SECTION * (theUpper - theLower),
++               theConfig);
++}
++
+ //! Golden section search for 1D minimization.
+ //! Simpler than Brent but with guaranteed linear convergence.
+ //! Does not attempt parabolic interpolation.
+diff --git a/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx b/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
+index c4e361e0b8..d90a06fe25 100644
+--- a/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
++++ b/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
+@@ -1439,8 +1439,12 @@ bool MinComputing(GeomLib_CheckCurveOnSurface_TargetFunc& theFunction,
+   }
+ 
+   // Sample the interval and refine each bracket rather than running a separate swarm.
+-  NCollection_LinearVector<std::pair<double, double>> aBrackets(theNbControlPoints);
+-  std::array<double, 2>                               aPreviousValues{};
++  struct Bracket
++  {
++    double First, Last, Seed, Value;
++  };
++  NCollection_LinearVector<Bracket> aBrackets(theNbControlPoints);
++  std::array<double, 2> aPreviousValues{};
+ 
+   for (int aCount = 0; aCount < theNbControlPoints; ++aCount)
+   {
+@@ -1461,17 +1465,17 @@ bool MinComputing(GeomLib_CheckCurveOnSurface_TargetFunc& theFunction,
+ 
+     if (aCount == 1 && aPreviousValues[1] <= aVal)
+     {
+-      aBrackets.Append(std::make_pair(0.0, aNormalizedParam));
++      aBrackets.Append(Bracket{0.0, aNormalizedParam, 0.0, aPreviousValues[1]});
+     }
+     if (aCount >= 2 && aPreviousValues[1] <= aPreviousValues[0] && aPreviousValues[1] <= aVal
+         && (aPreviousValues[1] < aPreviousValues[0] || aPreviousValues[1] < aVal))
+     {
+-      aBrackets.Append(
+-        std::make_pair(double(aCount - 2) / (theNbControlPoints - 1), aNormalizedParam));
++      aBrackets.Append(Bracket{double(aCount - 2) / (theNbControlPoints - 1),
++                               aNormalizedParam, 0.5, aPreviousValues[1]});
+     }
+     if (aCount == theNbControlPoints - 1 && aVal <= aPreviousValues[1])
+     {
+-      aBrackets.Append(std::make_pair(double(aCount - 1) / (theNbControlPoints - 1), 1.0));
++      aBrackets.Append(Bracket{double(aCount - 1) / (theNbControlPoints - 1), 1.0, 1.0, aVal});
+     }
+     aPreviousValues[0] = aPreviousValues[1];
+     aPreviousValues[1] = aVal;
+@@ -1482,14 +1486,19 @@ bool MinComputing(GeomLib_CheckCurveOnSurface_TargetFunc& theFunction,
+     }
+   }
+   // Refine distinct local minima before comparing their values.
+-  for (const auto& [aFirst, aLast] : aBrackets)
++  for (const auto& [aFirst, aLast, aSeed, aSeedValue] : aBrackets)
+   {
+     const MathUtils::Domain1D aBracket(aDomain.Lerp(aFirst), aDomain.Lerp(aLast));
+     if (aBracket.Length() <= 0.0)
+     {
+       continue;
+     }
+-    auto              aLocal = MathUtils::MakeScalar([&](double theParameter, double& theValue) {
++    auto aLocal = MathUtils::MakeScalar([&](double theParameter, double& theValue) {
++      if (theParameter == aSeed)
++      {
++        theValue = aSeedValue;
++        return true;
++      }
+       const double aParameter = aBracket.Lerp(theParameter);
+       if (!theFunction.Value(aParameter, theValue))
+       {
+@@ -1504,7 +1513,7 @@ bool MinComputing(GeomLib_CheckCurveOnSurface_TargetFunc& theFunction,
+     });
+     MathUtils::Config aConfig;
+     aConfig.XTolerance  = Precision::PConfusion() / std::max(1.0, aBracket.Length());
+-    const auto aMinimum = MathOpt::Brent(aLocal, 0.0, 1.0, aConfig);
++    const auto aMinimum = MathOpt::Brent(aLocal, 0.0, 1.0, aSeed, aConfig);
+     if (!aMinimum.IsDone())
+     {
+       return false;

@@ -1,0 +1,44 @@
+{
+  "exp": 15,
+  "title": "Refine bracketed curve extrema without a swarm",
+  "commit": "cb4898e",
+  "hypothesis": "Refine sampled extrema on knot-bounded intervals with Brent rather than also running a particle swarm.",
+  "intuition": "Refine sampled extrema on knot-bounded intervals with Brent rather than also running a particle swarm.",
+  "prediction": "Reduce Voron load by 15\u201320%; preserve geometry, topology and XCAF metadata.",
+  "status": "keep",
+  "metric": 26.936412116897138,
+  "resource": 1.7253227233886719,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 9.952175,
+      "read": 0.677221,
+      "transfer": 9.274954
+    },
+    {
+      "input": "voron #1",
+      "value": 73.338223,
+      "read": 9.759078,
+      "transfer": 63.579145
+    },
+    {
+      "input": "eixoy #2",
+      "value": 9.9504,
+      "read": 0.644647,
+      "transfer": 9.305753
+    },
+    {
+      "input": "voron #2",
+      "value": 72.488659,
+      "read": 9.56108,
+      "transfer": 62.927579
+    }
+  ],
+  "per_input": {
+    "eixoy": 9.951287460424405,
+    "voron": 72.91220363363703
+  },
+  "verdict": "Topology, geometry and XCAF metadata match; only stored tolerances drift by at most 4e-13 model units.",
+  "reflection": "Both public models and all 39 focused curve and BRepCheck tests pass without the extra global search.",
+  "patch": "patches/0007-refine-curve-extrema-without-swarm.patch"
+}

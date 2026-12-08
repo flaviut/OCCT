@@ -1,0 +1,44 @@
+{
+  "exp": 14,
+  "title": "Invalidate spans on spline assignment",
+  "commit": "0247aa1",
+  "hypothesis": "Advance the destination revision even when the assigned surface has the same revision.",
+  "intuition": "Advance the destination revision even when the assigned surface has the same revision.",
+  "prediction": "The copied surface evaluates correctly in existing adaptors, with no measurable load-time change.",
+  "status": "keep",
+  "metric": 31.60413822853308,
+  "resource": 1.7257041931152344,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 11.217015,
+      "read": 0.643262,
+      "transfer": 10.573753
+    },
+    {
+      "input": "voron #1",
+      "value": 89.905334,
+      "read": 9.666088,
+      "transfer": 80.239246
+    },
+    {
+      "input": "eixoy #2",
+      "value": 11.047232,
+      "read": 0.650104,
+      "transfer": 10.397127
+    },
+    {
+      "input": "voron #2",
+      "value": 89.54876,
+      "read": 9.622421,
+      "transfer": 79.926339
+    }
+  ],
+  "per_input": {
+    "eixoy": 11.131799811911819,
+    "voron": 89.72686987232882
+  },
+  "verdict": "Copy-assignment reproducer and both exact output checks passed.",
+  "reflection": "Keep the destination revision independent of the copied geometry.",
+  "patch": "patches/0006-invalidate-spans-after-assignment.patch"
+}

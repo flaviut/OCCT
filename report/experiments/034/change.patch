@@ -1,0 +1,44 @@
+commit 80a18dc537928d2d352900282c70213bcdc55fc8
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 12:14:17 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 12:14:17 2026 -0500
+
+    Measure parallel validation of long spline ranges
+    
+    Split only long checks across existing workers. Each worker uses its
+    own adaptors and the results are reduced in interval order.
+
+diff --git a/src/ModelingAlgorithms/TKShHealing/ShapeAnalysis/ShapeAnalysis_Edge.cxx b/src/ModelingAlgorithms/TKShHealing/ShapeAnalysis/ShapeAnalysis_Edge.cxx
+index f08d661b33..b6329a1986 100644
+--- a/src/ModelingAlgorithms/TKShHealing/ShapeAnalysis/ShapeAnalysis_Edge.cxx
++++ b/src/ModelingAlgorithms/TKShHealing/ShapeAnalysis/ShapeAnalysis_Edge.cxx
+@@ -820,6 +820,7 @@ bool ShapeAnalysis_Edge::CheckSameParameter(const TopoDS_Edge& edge,
+ 
+     BRepLib_ValidateEdge aValidateEdge(aGAC, ACS, SameParameter);
+     aValidateEdge.SetExactMethod(theExact && SameParameter);
++    aValidateEdge.SetParallel(theExact && SameParameter);
+     aValidateEdge.SetControlPointsNumber(NbControl - 1);
+     aValidateEdge.Process();
+     aValidateEdge.UpdateTolerance(maxdev);
+diff --git a/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx b/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
+index e139640a07..deff3ecbd2 100644
+--- a/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
++++ b/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
+@@ -1856,10 +1856,12 @@ void GeomLib_CheckCurveOnSurface::perform(
+                      anIntervalValues);
+     const NCollection_Array1<double> anIntervals     = anIntervalValues.ToArray1();
+     const int                        aNbSubIntervals = anIntervals.Length() - 1;
+-    const int                        aNbThreads =
+-      myIsParallel
+-                               ? std::min(aNbSubIntervals, OSD_ThreadPool::DefaultPool()->NbDefaultThreadsToLaunch())
+-                               : 1;
++    // Amortize worker launch and adaptor copying over several knot spans.
++    const int aNbThreads = myIsParallel && aNbSubIntervals >= 24
++                             ? std::min({aNbSubIntervals / 8,
++                                         6,
++                                         OSD_ThreadPool::DefaultPool()->NbDefaultThreadsToLaunch()})
++                             : 1;
+     Array1OfHCurve aCurveArray(0, aNbThreads - 1);
+     Array1OfHCurve aCurveOnSurfaceArray(0, aNbThreads - 1);
+     for (int anI = 0; anI < aNbThreads; ++anI)

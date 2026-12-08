@@ -1,0 +1,73 @@
+commit 28c13903f3ab8e46b6cbad5194701886425af1b2
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 00:56:00 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 00:56:00 2026 -0500
+
+    Reuse sampled curve deviations
+    
+    Interval sampling and the global and local searches can revisit
+    an identical parameter. Cache its objective without rounding the key.
+
+diff --git a/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx b/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
+index 50aa69249f..601f850bfa 100644
+--- a/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
++++ b/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
+@@ -61,6 +61,8 @@
+ #include <algorithm>
+ #include <array>
+ #include <cmath>
++#include <cstdint>
++#include <cstring>
+ #include <NCollection_LocalArray.hxx>
+ #include <PLib.hxx>
+ #include <utility>
+@@ -1237,11 +1239,18 @@ public:
+   bool ElementaryMaximum(double& theBestValue, double& theBestParameter) const;
+ 
+ private:
+-  const BSplineResidual&    myResidual;
+-  const Adaptor3d_Curve&    myCurve1;
+-  const Adaptor3d_Curve&    myCurve2;
+-  const MathUtils::Domain1D myDomain;            // Parameter bounds.
+-  mutable bool              myHasFailed = false; // Failure during this interval search.
++  struct Sample
++  {
++    std::uint64_t Parameter = 0;
++    double        Value = RealLast();
++  };
++
++  const BSplineResidual&        myResidual;
++  const Adaptor3d_Curve&        myCurve1;
++  const Adaptor3d_Curve&        myCurve2;
++  const MathUtils::Domain1D     myDomain;            // Parameter bounds.
++  mutable bool                  myHasFailed = false; // Failure during this interval search.
++  mutable std::array<Sample, 32> mySamples;
+ };
+ 
+ //==================================================================================================
+@@ -1396,6 +1405,16 @@ bool GeomLib_CheckCurveOnSurface_TargetFunc::Value(const double theX, double& th
+     return false;
+   }
+ 
++  // The global and local searches can revisit an identical parameter.
++  std::uint64_t aKey;
++  std::memcpy(&aKey, &theX, sizeof(aKey));
++  auto& aSample = mySamples[(aKey ^ (aKey >> 27) ^ (aKey >> 49)) % mySamples.size()];
++  if (aSample.Parameter == aKey && aSample.Value != RealLast())
++  {
++    theFVal = aSample.Value;
++    return true;
++  }
++
+   gp_Vec aResidual;
+   if (!myResidual.Value(theX, aResidual))
+   {
+@@ -1409,6 +1428,7 @@ bool GeomLib_CheckCurveOnSurface_TargetFunc::Value(const double theX, double& th
+     return false;
+   }
+   theFVal = -aResidual.SquareMagnitude();
++  aSample = {aKey, theFVal};
+   return true;
+ }
+ 

@@ -1,0 +1,69 @@
+{
+  "exp": 77,
+  "title": "Overlap demand-ordered solid preparation",
+  "commit": "9c57112",
+  "hypothesis": "A child-first graph walk predicted all 1,560 Voron demands in 4.2 ms. Overlap a bounded window of private preparation with serial publication.",
+  "intuition": "A child-first graph walk predicted all 1,560 Voron demands in 4.2 ms. Overlap a bounded window of private preparation with serial publication.",
+  "prediction": "Save at least 0.75 s of Voron transfer and keep EixoY within 2%, with output and diagnostics unchanged.",
+  "status": "discard",
+  "metric": 9.913130091460776,
+  "resource": 1.8162689208984375,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 5.298011,
+      "read": 0.517401,
+      "transfer": 4.780609
+    },
+    {
+      "input": "voron #1",
+      "value": 18.259282,
+      "read": 6.016471,
+      "transfer": 12.24281
+    },
+    {
+      "input": "eixoy #2",
+      "value": 5.340893,
+      "read": 0.477749,
+      "transfer": 4.863144
+    },
+    {
+      "input": "voron #2",
+      "value": 18.691011,
+      "read": 6.321529,
+      "transfer": 12.369482
+    }
+  ],
+  "per_input": {
+    "eixoy": 5.319408788937262,
+    "voron": 18.473885371358726
+  },
+  "verdict": "Voron transfer rose 12.02 \u2192 12.31 s, despite 68 MiB lower peak RSS; EixoY total fell 5.41 \u2192 5.32 s. Both outputs match.",
+  "reflection": "The barrier replay assumes fixed worker costs and no resource contention. A 192-job window may also idle workers behind a slow early solid; isolate that effect before deciding on overlap.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.515602307448289,
+        "transfer_s": 4.889876883469357,
+        "primary_metric": 5.405495143454482
+      },
+      "voron": {
+        "read_s": 6.09198832899834,
+        "transfer_s": 12.02324740196724,
+        "primary_metric": 18.115496111054654
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.4971798571432676,
+        "transfer_s": 4.821699905084928,
+        "primary_metric": 5.319408788937262
+      },
+      "voron": {
+        "read_s": 6.167114066089504,
+        "transfer_s": 12.305983013332176,
+        "primary_metric": 18.473885371358726
+      }
+    }
+  }
+}

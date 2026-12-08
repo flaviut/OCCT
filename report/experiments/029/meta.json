@@ -1,0 +1,65 @@
+{
+  "exp": 29,
+  "title": "Use direct lexer transitions",
+  "commit": "320790e",
+  "hypothesis": "The scanner consumes 4.88 s on Voron. Replacing variable trailing context with yyless allows direct DFA transitions and avoids storing a state per byte.",
+  "intuition": "The scanner consumes 4.88 s on Voron. Replacing variable trailing context with yyless allows direct DFA transitions and avoids storing a state per byte.",
+  "prediction": "Reduce Voron read by at least 8% with unchanged imported results.",
+  "status": "discard",
+  "metric": 36.548550883054,
+  "resource": 1.7259368896484375,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 16.912854,
+      "read": 0.816541,
+      "transfer": 16.096313
+    },
+    {
+      "input": "voron #1",
+      "value": 82.15245,
+      "read": 13.514133,
+      "transfer": 68.638317
+    },
+    {
+      "input": "eixoy #2",
+      "value": 15.83388,
+      "read": 0.791947,
+      "transfer": 15.041932
+    },
+    {
+      "input": "voron #2",
+      "value": 81.106541,
+      "read": 13.322467,
+      "transfer": 67.784074
+    }
+  ],
+  "per_input": {
+    "eixoy": 16.36447679253816,
+    "voron": 81.6278203443865
+  },
+  "verdict": "Voron reader time fell about 4.2%, but total improved only 1.1%; EixoY total rose about 3%.",
+  "reflection": "The generated table and scanner changes did not improve overall import.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.8501819902009217,
+        "primary_metric": 15.850833584656424
+      },
+      "voron": {
+        "read_s": 14.00353935492249,
+        "primary_metric": 82.54999629108652
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.8041499831045201,
+        "primary_metric": 16.36447679253816
+      },
+      "voron": {
+        "read_s": 13.417957777773449,
+        "primary_metric": 81.62782034438658
+      }
+    }
+  }
+}

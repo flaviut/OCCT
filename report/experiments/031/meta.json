@@ -1,0 +1,65 @@
+{
+  "exp": 31,
+  "title": "Cache compensated knot-span reciprocals",
+  "commit": "6fcf3e2",
+  "hypothesis": "Avoid repeated compensated division when evaluating a cached spline polynomial.",
+  "intuition": "Avoid repeated compensated division when evaluating a cached spline polynomial.",
+  "prediction": "Cut both import times by at least 2% with no material tolerance shift.",
+  "status": "discard",
+  "metric": 33.46737352104896,
+  "resource": 1.7258148193359375,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 14.983136,
+      "read": 0.805163,
+      "transfer": 14.177973
+    },
+    {
+      "input": "voron #1",
+      "value": 74.571739,
+      "read": 13.481762,
+      "transfer": 61.089977
+    },
+    {
+      "input": "eixoy #2",
+      "value": 14.980287,
+      "read": 0.802389,
+      "transfer": 14.177898
+    },
+    {
+      "input": "voron #2",
+      "value": 74.953065,
+      "read": 13.38619,
+      "transfer": 61.566874
+    }
+  ],
+  "per_input": {
+    "eixoy": 14.981711432277418,
+    "voron": 74.76215888021177
+  },
+  "verdict": "Voron fell about 2.2% and EixoY was flat, on top of experiment 30.",
+  "reflection": "The candidate inherited a failed rational-surface test; no independent keep decision.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.8104015430470255,
+        "primary_metric": 15.001848534630524
+      },
+      "voron": {
+        "read_s": 13.629986440056093,
+        "primary_metric": 76.47527085467983
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.803774803291942,
+        "primary_metric": 14.981711432277422
+      },
+      "voron": {
+        "read_s": 13.433891009933793,
+        "primary_metric": 74.76215888021181
+      }
+    }
+  }
+}

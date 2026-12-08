@@ -1,0 +1,63 @@
+commit 497de3513fcf3ffde95c8a82b3b60e2f77812265
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 17:25:01 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 17:25:01 2026 -0500
+
+    Parallelize projection node distances
+    
+    Split the distance pass over the workers already reserved for large
+    projection grids. Keep a barrier before the dependent edge tests.
+
+diff --git a/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.cxx b/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.cxx
+index 9c76093c3a..2e23ea6e5c 100644
+--- a/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.cxx
++++ b/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.cxx
+@@ -614,18 +614,21 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
+   // The grid includes a one-cell border; work on contiguous interior rows.
+   const size_t aPointStride = myPoints.NbColumns();
+   auto*        aPoints      = myPoints.Data();
+-  for (int NoU = 1; NoU <= myusample; ++NoU)
+-  {
+-    auto* aRow = aPoints + NoU * aPointStride;
+-    for (int NoV = 1; NoV <= myvsample; ++NoV)
++  const auto   setDistances = [&](int theFirst, int theLast) {
++    for (int NoU = theFirst; NoU < theLast; ++NoU)
+     {
+-      auto& aParam = aRow[NoV];
+-      aParam.SetSqrDistance(thePoint.SquareDistance(aParam.Value()));
++      auto* aRow = aPoints + NoU * aPointStride;
++      for (int NoV = 1; NoV <= myvsample; ++NoV)
++      {
++        auto& aParam = aRow[NoV];
++        aParam.SetSqrDistance(thePoint.SquareDistance(aParam.Value()));
++      }
+     }
+-  }
++  };
+ 
+   if (myFlag != Extrema_ExtFlag_MIN && myFlag != Extrema_ExtFlag_MINMAX)
+   {
++    setDistances(1, myusample + 1);
+     return;
+   }
+ 
+@@ -657,6 +660,10 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
+     const int aChunks = aLauncher.NbThreads();
+     try
+     {
++      aLauncher.Perform(0, aChunks, [&](int, int theChunk) {
++        setDistances(1 + int(size_t(myusample) * theChunk / aChunks),
++                     1 + int(size_t(myusample) * (theChunk + 1) / aChunks));
++      });
+       aLauncher.Perform(0, aChunks, [&](int, int theChunk) {
+         const int  aFirst    = 1 + int(size_t(aRows) * theChunk / aChunks);
+         const int  aLast     = 1 + int(size_t(aRows) * (theChunk + 1) / aChunks);
+@@ -681,6 +688,7 @@ void Extrema_GenExtPS::BuildGrid(const gp_Pnt& thePoint)
+   };
+   if (!buildParallel())
+   {
++    setDistances(1, myusample + 1);
+     BuildRows(thePoint,
+               *myS,
+               1,

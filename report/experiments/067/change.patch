@@ -1,0 +1,38 @@
+commit 701a0023f6cd5f93108c8104e5a2a9f195b28fc8
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 15:20:57 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 15:20:57 2026 -0500
+
+    Append sequential reader parameters directly
+    
+    The readers normally fill parameter slots in order. Avoid the sparse
+    resize path and return the inserted slot without another lookup.
+
+diff --git a/src/DataExchange/TKXSBase/Interface/Interface_ParamList.cxx b/src/DataExchange/TKXSBase/Interface/Interface_ParamList.cxx
+index 3fec5cf817..80b02ec7ac 100644
+--- a/src/DataExchange/TKXSBase/Interface/Interface_ParamList.cxx
++++ b/src/DataExchange/TKXSBase/Interface/Interface_ParamList.cxx
+@@ -56,13 +56,17 @@ const Interface_FileParameter& Interface_ParamList::Value(const int theIndex) co
+ 
+ Interface_FileParameter& Interface_ParamList::ChangeValue(const int theIndex)
+ {
+-  int ind = theIndex - 1;
+-  if (ind >= myVector.Length())
++  const int anIndex = theIndex - 1;
++  const int aLength = myVector.Length();
++  if (anIndex < aLength)
++  {
++    return myVector.ChangeValue(anIndex);
++  }
++  if (anIndex == aLength)
+   {
+-    Interface_FileParameter aFP;
+-    myVector.SetValue(ind, aFP);
++    return myVector.Appended();
+   }
+-  return myVector.ChangeValue(ind);
++  return myVector.SetValue(anIndex, Interface_FileParameter());
+ }
+ 
+ void Interface_ParamList::Clear()

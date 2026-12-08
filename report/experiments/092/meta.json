@@ -1,0 +1,70 @@
+{
+  "exp": 92,
+  "title": "Short-circuit native STEP forward share existence",
+  "commit": "607b0fb",
+  "hypothesis": "Most Voron semantic cost is in edge checks. Preserve graph/module/replacement dispatch and avoid allocating or enumerating lists solely to test for nonemptiness.",
+  "intuition": "Most Voron semantic cost is in edge checks. Preserve graph/module/replacement dispatch and avoid allocating or enumerating lists solely to test for nonemptiness.",
+  "prediction": "Save at least 0.20 s Voron read without changing ordered diagnostics or EixoY total by more than 1%.",
+  "status": "keep",
+  "metric": 7.323452243118121,
+  "resource": 1.8401603698730469,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 3.58549,
+      "read": 0.413729,
+      "transfer": 3.171761
+    },
+    {
+      "input": "voron #1",
+      "value": 15.014012,
+      "read": 5.534699,
+      "transfer": 9.479314
+    },
+    {
+      "input": "eixoy #2",
+      "value": 3.574466,
+      "read": 0.410555,
+      "transfer": 3.163911
+    },
+    {
+      "input": "voron #2",
+      "value": 14.948822,
+      "read": 5.406631,
+      "transfer": 9.542191
+    }
+  ],
+  "per_input": {
+    "eixoy": 3.5799737566552077,
+    "voron": 14.981381541562317
+  },
+  "verdict": "Voron read 5.908 \u2192 5.470 s; import 15.422 \u2192 14.981 s. EixoY was flat at 3.58 s. Geometry, XCAF, ordered checks, transfer diagnostics and cancellation matched.",
+  "reflection": "Serial existence checks avoid allocating or walking complete forward-share lists. Keep the graph\u2019s original module and replacement dispatch. Unrecognized types, custom modules and nonstandard loop bounds use full enumeration; no parallel precheck is needed for this gain.",
+  "patch": "0030-short-circuit-step-share-existence.patch",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.4093179335736464,
+        "transfer_s": 3.1635793270632555,
+        "primary_metric": 3.5729014986699528
+      },
+      "voron": {
+        "read_s": 5.908032443546667,
+        "transfer_s": 9.512958574288811,
+        "primary_metric": 15.421756207781268
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.4121389445259936,
+        "transfer_s": 3.1678335684298506,
+        "primary_metric": 3.5799737566552077
+      },
+      "voron": {
+        "read_s": 5.470290228961257,
+        "transfer_s": 9.51070053870765,
+        "primary_metric": 14.981381541562317
+      }
+    }
+  }
+}

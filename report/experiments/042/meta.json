@@ -1,0 +1,44 @@
+{
+  "exp": 42,
+  "title": "Guard solid publication against shared bindings",
+  "commit": "b2b07a0",
+  "hypothesis": "Validate all local bindings before publication, discard duplicate unit diagnostics, honor a single-worker pool, and traverse assembly links only from the parent.",
+  "intuition": "Validate all local bindings before publication, discard duplicate unit diagnostics, honor a single-worker pool, and traverse assembly links only from the parent.",
+  "prediction": "Retain at least 50% Voron improvement over 36 and preserve both models.",
+  "status": "keep",
+  "metric": 13.26214253191864,
+  "resource": 1.8590888977050781,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 7.210576,
+      "read": 0.648271,
+      "transfer": 6.562306
+    },
+    {
+      "input": "voron #1",
+      "value": 24.192195,
+      "read": 9.954144,
+      "transfer": 14.238051
+    },
+    {
+      "input": "eixoy #2",
+      "value": 7.322937,
+      "read": 0.654188,
+      "transfer": 6.668749
+    },
+    {
+      "input": "voron #2",
+      "value": 24.217217,
+      "read": 9.900744,
+      "transfer": 14.316474
+    }
+  ],
+  "per_input": {
+    "eixoy": 7.266539326372079,
+    "voron": 24.204702766638448
+  },
+  "verdict": "Six-core EixoY 7.27 s and Voron 24.20 s, versus 8.97 and 56.47 s in the matched experiment 36 controls.",
+  "reflection": "Use private workers for reachable manifold solids and publish in serial order after a conflict check. Experiments 39, 40 and 42 are exported together.",
+  "patch": "patches/0012-parallelize-manifold-solids.patch"
+}

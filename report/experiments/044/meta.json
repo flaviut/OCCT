@@ -1,0 +1,43 @@
+{
+  "exp": 44,
+  "title": "Schedule the largest manifold shells first",
+  "commit": "7d147be",
+  "hypothesis": "Start jobs in descending face count to avoid leaving a large solid at the end of the worker queue.",
+  "intuition": "Start jobs in descending face count to avoid leaving a large solid at the end of the worker queue.",
+  "prediction": "Improve Voron or EixoY by at least 5% versus experiment 43 with the same CPU affinity.",
+  "status": "discard",
+  "metric": 12.635123337678912,
+  "resource": 1.8448066711425781,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 7.642796,
+      "read": 0.77094,
+      "transfer": 6.871856
+    },
+    {
+      "input": "voron #1",
+      "value": 21.133951,
+      "read": 9.873788,
+      "transfer": 11.260162
+    },
+    {
+      "input": "eixoy #2",
+      "value": 7.501774,
+      "read": 0.729835,
+      "transfer": 6.771939
+    },
+    {
+      "input": "voron #2",
+      "value": 21.033958,
+      "read": 10.003815,
+      "transfer": 11.030143
+    }
+  ],
+  "per_input": {
+    "eixoy": 7.57195670352809,
+    "voron": 21.083895221425713
+  },
+  "verdict": "Ordering by descending shell face count changed EixoY from 7.30 to 7.57 s and Voron from 21.90 to 21.08 s.",
+  "reflection": "The proxy is not predictive enough to keep: under 5% gain on Voron, regression on EixoY."
+}

@@ -1,0 +1,69 @@
+{
+  "exp": 71,
+  "title": "Compact the face-grid seed",
+  "commit": "a4d21c5",
+  "hypothesis": "Store UV and element identity rather than 3D points and distances; preserve surface call order.",
+  "intuition": "Store UV and element identity rather than 3D points and distances; preserve surface call order.",
+  "prediction": "Cut EixoY transfer by at least 3% without changing seed values and with no Voron regression.",
+  "status": "discard",
+  "metric": 10.049298791620428,
+  "resource": 1.880584716796875,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 5.969748,
+      "read": 0.459906,
+      "transfer": 5.509841
+    },
+    {
+      "input": "voron #1",
+      "value": 17.201953,
+      "read": 5.900729,
+      "transfer": 11.301224
+    },
+    {
+      "input": "eixoy #2",
+      "value": 5.804259,
+      "read": 0.417461,
+      "transfer": 5.386798
+    },
+    {
+      "input": "voron #2",
+      "value": 17.110492,
+      "read": 5.916691,
+      "transfer": 11.193801
+    }
+  ],
+  "per_input": {
+    "eixoy": 5.886421965568897,
+    "voron": 17.15616155178296
+  },
+  "verdict": "EixoY transfer improved by 0.5%; Voron read and transfer were nearly flat against the clean control.",
+  "reflection": "Compact face storage alone did not justify a second representation. The corner-seed trial uses it as an experimental control.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.4708435657062758,
+        "transfer_s": 5.476055509051383,
+        "primary_metric": 5.947037560045506
+      },
+      "voron": {
+        "read_s": 6.119630945295476,
+        "transfer_s": 11.470459001304178,
+        "primary_metric": 17.590348811525768
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.4381698513887052,
+        "transfer_s": 5.447972143753858,
+        "primary_metric": 5.886421965568897
+      },
+      "voron": {
+        "read_s": 5.908704609958007,
+        "transfer_s": 11.247384252012731,
+        "primary_metric": 17.15616155178296
+      }
+    }
+  }
+}

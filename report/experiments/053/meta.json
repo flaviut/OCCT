@@ -1,0 +1,73 @@
+{
+  "exp": 53,
+  "title": "Combine reader graph dispatch cache entries",
+  "commit": "167650f",
+  "hypothesis": "Return the selected general module and its case code from one lookup instead of three.",
+  "intuition": "Return the selected general module and its case code from one lookup instead of three.",
+  "prediction": "Reduce reader time by at least 2% on Voron without changing XCAF output.",
+  "status": "discard",
+  "metric": 11.064110723200207,
+  "resource": 2.2835311889648438,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 7.004764,
+      "read": 0.478116,
+      "transfer": 6.526648
+    },
+    {
+      "input": "voron #1",
+      "value": 17.57952,
+      "read": 6.19041,
+      "transfer": 11.389111
+    },
+    {
+      "input": "eixoy #2",
+      "value": 6.923539,
+      "read": 0.452452,
+      "transfer": 6.471087
+    },
+    {
+      "input": "voron #2",
+      "value": 17.576702,
+      "read": 6.234308,
+      "transfer": 11.342394
+    }
+  ],
+  "per_input": {
+    "eixoy": 6.964033080033149,
+    "voron": 17.57811094352974
+  },
+  "verdict": "Combining type-cache entries did not reduce read or total time on either model.",
+  "reflection": "Both outputs matched; reverted the cache change before the next experiment.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.42739749768336266,
+        "transfer_s": 6.550575626734493,
+        "primary_metric": 6.977973409256301,
+        "peak_rss_kib": 237953.95520982626
+      },
+      "voron": {
+        "read_s": 6.073033320315804,
+        "transfer_s": 11.368949030052866,
+        "primary_metric": 17.442050028261242,
+        "peak_rss_kib": 2374619.990890332
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.4651070204071317,
+        "transfer_s": 6.498808123523574,
+        "primary_metric": 6.96403308003315,
+        "peak_rss_kib": 238293.96876966904
+      },
+      "voron": {
+        "read_s": 6.212320225670921,
+        "transfer_s": 11.365728497185476,
+        "primary_metric": 17.57811094352974,
+        "peak_rss_kib": 2374805.3663607887
+      }
+    }
+  }
+}

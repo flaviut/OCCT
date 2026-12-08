@@ -1,0 +1,26 @@
+commit c6f6a530884c8b67cb080e1dd369eb6ebb0be85e
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 12:29:21 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 12:29:21 2026 -0500
+
+    Test parallel validation on shorter ranges
+    
+    Enable workers for 12 or more spans to measure whether the added
+    parallel work offsets the extra launches.
+
+diff --git a/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx b/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
+index cee18bb7ab..98aaa8a968 100644
+--- a/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
++++ b/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
+@@ -1857,8 +1857,8 @@ void GeomLib_CheckCurveOnSurface::perform(
+     const NCollection_Array1<double> anIntervals     = anIntervalValues.ToArray1();
+     const int                        aNbSubIntervals = anIntervals.Length() - 1;
+     // Amortize the launch and per-worker adaptor copies over several spans.
+-    constexpr int aSpansPerWorker = 8;
+-    constexpr int aMaxWorkers = 6;
++    constexpr int aSpansPerWorker = 4;
++    constexpr int aMaxWorkers     = 6;
+     const int aNbThreads =
+       myIsParallel && aNbSubIntervals >= 3 * aSpansPerWorker
+         ? std::min({aNbSubIntervals / aSpansPerWorker,

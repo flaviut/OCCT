@@ -1,0 +1,44 @@
+{
+  "exp": 9,
+  "title": "Use a bounding tree for wire pairs",
+  "commit": "09db554",
+  "hypothesis": "Replace the quadratic pair sweep with overlap queries and restore the original processing order.",
+  "intuition": "Replace the quadratic pair sweep with overlap queries and restore the original processing order.",
+  "prediction": "Cut Voron wall time by at least 2% by eliminating disjoint pair checks, with no regression on EixoY.",
+  "status": "keep",
+  "metric": 32.339825429506725,
+  "resource": 1.7256660461425781,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 11.178006,
+      "read": 0.661478,
+      "transfer": 10.516527
+    },
+    {
+      "input": "voron #1",
+      "value": 93.936995,
+      "read": 9.69754,
+      "transfer": 84.239455
+    },
+    {
+      "input": "eixoy #2",
+      "value": 11.141235,
+      "read": 0.670894,
+      "transfer": 10.470341
+    },
+    {
+      "input": "voron #2",
+      "value": 93.50102,
+      "read": 9.649861,
+      "transfer": 83.851159
+    }
+  ],
+  "per_input": {
+    "eixoy": 11.159605354913321,
+    "voron": 93.71875398358056
+  },
+  "verdict": "Voron improved 1.8% in alternating builds, EixoY unchanged; both fingerprints match.",
+  "reflection": "Spatial pruning avoids the quadratic pair sweep without changing repair order.",
+  "patch": "patches/0003-prune-wire-edge-pairs.patch"
+}

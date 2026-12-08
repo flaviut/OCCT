@@ -1,0 +1,70 @@
+{
+  "exp": 66,
+  "title": "Inline the frequent edge endpoint path",
+  "commit": "0e15d09",
+  "hypothesis": "Specialize the edge direction and keep endpoint tests in the caller, using a separate helper only for interior interpolation.",
+  "intuition": "Specialize the edge direction and keep endpoint tests in the caller, using a separate helper only for interior interpolation.",
+  "prediction": "Cut EixoY transfer by at least 3% with identical seeds and no Voron regression.",
+  "status": "keep",
+  "metric": 10.83670982841193,
+  "resource": 1.8868789672851562,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 6.507254,
+      "read": 0.433884,
+      "transfer": 6.07337
+    },
+    {
+      "input": "voron #1",
+      "value": 17.707267,
+      "read": 5.968973,
+      "transfer": 11.738294
+    },
+    {
+      "input": "eixoy #2",
+      "value": 6.772191,
+      "read": 0.489925,
+      "transfer": 6.282266
+    },
+    {
+      "input": "voron #2",
+      "value": 17.673041,
+      "read": 5.910075,
+      "transfer": 11.762966
+    }
+  ],
+  "per_input": {
+    "eixoy": 6.63840093497779,
+    "voron": 17.690145722660034
+  },
+  "verdict": "EixoY transfer 6.54 to 6.18 s and total 6.98 to 6.64 s; Voron total 17.44 to 17.69 s.",
+  "reflection": "Same seeds and outputs. Verify combined gain and separate Voron transfer variance in the final matched comparison.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.44280080569371144,
+        "transfer_s": 6.538946692782409,
+        "primary_metric": 6.982249384016229
+      },
+      "voron": {
+        "read_s": 5.952742960791269,
+        "transfer_s": 11.485305559935707,
+        "primary_metric": 17.438519585528358
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.46105381323658956,
+        "transfer_s": 6.176934988845195,
+        "primary_metric": 6.63840093497779
+      },
+      "voron": {
+        "read_s": 5.939450993397874,
+        "transfer_s": 11.750623524732806,
+        "primary_metric": 17.690145722660034
+      }
+    }
+  },
+  "patch": "0020-inline-grid-edge-endpoint-tests.patch"
+}

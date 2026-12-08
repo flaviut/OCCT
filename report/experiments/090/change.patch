@@ -1,0 +1,218 @@
+Subject: [PATCH] Reuse exact native spline projection queries
+
+diff --git a/src/ModelingData/TKG3d/Geom/Geom_BSplineSurface.hxx b/src/ModelingData/TKG3d/Geom/Geom_BSplineSurface.hxx
+index 942957649a..5c2ddcf6dd 100644
+--- a/src/ModelingData/TKG3d/Geom/Geom_BSplineSurface.hxx
++++ b/src/ModelingData/TKG3d/Geom/Geom_BSplineSurface.hxx
+@@ -1301,6 +1301,7 @@ protected:
+ 
+ private:
+   friend class GeomAdaptor_Surface;
++  friend class Extrema_GenExtPS;
+ 
+   struct Revision
+   {
+diff --git a/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.cxx b/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.cxx
+index e371a7a0c6..fc1da03aff 100644
+--- a/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.cxx
++++ b/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.cxx
+@@ -58,6 +58,9 @@
+ #include <Standard_ProgramError.hxx>
+ 
+ #include <algorithm>
++#include <array>
++#include <cmath>
++#include <cstring>
+ #include <vector>
+ 
+ // IMPLEMENT_HARRAY1(Extrema_HArray1OfSphere)
+@@ -228,6 +231,21 @@ Processing:
+       - update table TbSel.
+ -----------------------------------------------------------------------------*/
+ 
++struct Extrema_GenExtPS::QueryCache
++{
++  struct Entry
++  {
++    std::array<double, 3>        XYZ;
++    std::vector<Extrema_POnSurf> Roots;
++  };
++
++  occ::handle<Geom_Surface> Surface;
++  size_t                    Revision = 0;
++  std::array<double, 6>     AdaptorRange;
++  std::vector<Entry>        Entries;
++  size_t                    Next = 0;
++};
++
+ Extrema_GenExtPS::Extrema_GenExtPS()
+     : myumin(0.0),
+       myusup(0.0),
+@@ -330,6 +348,7 @@ void Extrema_GenExtPS::Initialize(const Adaptor3d_Surface& S,
+   mySphereUBTree.Nullify();
+   myUParams.Nullify();
+   myVParams.Nullify();
++  myQueryCache.reset();
+   myInit = false;
+ }
+ 
+@@ -1033,6 +1052,10 @@ void Extrema_GenExtPS::solveSeed(const Extrema_POnSurfParams& theParams,
+ 
+ void Extrema_GenExtPS::SetFlag(const Extrema_ExtFlag F)
+ {
++  if (myFlag != F)
++  {
++    myQueryCache.reset();
++  }
+   myFlag = F;
+ }
+ 
+@@ -1040,6 +1063,7 @@ void Extrema_GenExtPS::SetAlgo(const Extrema_ExtAlgo A)
+ {
+   if (myAlgo != A)
+   {
++    myQueryCache.reset();
+     myInit = false;
+   }
+   myAlgo = A;
+@@ -1050,20 +1074,66 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
+   myDone = false;
+   myF.SetPoint(P);
+ 
++  const auto* anAdaptor = occ::is_instance<GeomAdaptor_Surface>(myS)
++                            ? static_cast<const GeomAdaptor_Surface*>(myS)
++                            : nullptr;
++  const auto* aSpline   = anAdaptor && occ::is_instance<Geom_BSplineSurface>(anAdaptor->Surface())
++                            ? static_cast<const Geom_BSplineSurface*>(anAdaptor->Surface().get())
++                            : nullptr;
++  const bool  isNative  = aSpline != nullptr && !aSpline->HasEvalRepresentation();
++  const std::array<double, 3> aXYZ{P.X(), P.Y(), P.Z()};
++  const bool canCache = isNative && myAlgo == Extrema_ExtAlgo_Grad && myFlag == Extrema_ExtFlag_MIN
++                        && std::isfinite(aXYZ[0]) && std::isfinite(aXYZ[1])
++                        && std::isfinite(aXYZ[2]);
++  std::array<double, 6> anAdaptorRange{};
++  if (canCache)
++  {
++    anAdaptorRange = {anAdaptor->FirstUParameter(),
++                      anAdaptor->LastUParameter(),
++                      anAdaptor->FirstVParameter(),
++                      anAdaptor->LastVParameter(),
++                      anAdaptor->ToleranceU(),
++                      anAdaptor->ToleranceV()};
++  }
++  if (!canCache)
++  {
++    myQueryCache.reset();
++  }
++  else if (myQueryCache)
++  {
++    if (myQueryCache->Surface != anAdaptor->Surface()
++        || myQueryCache->Revision != aSpline->myRevision.Value
++        || std::memcmp(myQueryCache->AdaptorRange.data(),
++                       anAdaptorRange.data(),
++                       sizeof(double) * anAdaptorRange.size())
++             != 0)
++    {
++      myQueryCache.reset();
++    }
++    else
++    {
++      for (const auto& anEntry : myQueryCache->Entries)
++      {
++        if (std::memcmp(anEntry.XYZ.data(), aXYZ.data(), sizeof(double) * aXYZ.size()) != 0)
++        {
++          continue;
++        }
++        for (const auto& aRoot : anEntry.Roots)
++        {
++          myF.addPoint(aRoot);
++        }
++        myDone = true;
++        return;
++      }
++    }
++  }
++
+   if (myAlgo == Extrema_ExtAlgo_Grad)
+   {
+     BuildGrid(P);
+     int NoU, NoV;
+     std::vector<const Extrema_POnSurfParams*> aSeeds;
+-    const auto*                               anAdaptor = occ::is_instance<GeomAdaptor_Surface>(myS)
+-                                                            ? static_cast<const GeomAdaptor_Surface*>(myS)
+-                                                            : nullptr;
+-    const auto*                               aSpline =
+-      anAdaptor != nullptr && occ::is_instance<Geom_BSplineSurface>(anAdaptor->Surface())
+-                                      ? static_cast<const Geom_BSplineSurface*>(anAdaptor->Surface().get())
+-                                      : nullptr;
+-    const bool toCollect = aSpline != nullptr && !aSpline->HasEvalRepresentation()
+-                           && size_t(myusample - 1) * (myvsample - 1) >= 8192;
++    const bool toCollect = isNative && size_t(myusample - 1) * (myvsample - 1) >= 8192;
+ 
+     if (myFlag == Extrema_ExtFlag_MIN || myFlag == Extrema_ExtFlag_MINMAX)
+     {
+@@ -1303,6 +1373,34 @@ void Extrema_GenExtPS::Perform(const gp_Pnt& P)
+       FindSolution(P, aParams);
+     }
+   }
++
++  // Reuse exact queries only while the native surface and solver settings are unchanged.
++  if (!canCache || !myDone || myF.NbExt() == 0 || myF.NbExt() > 64)
++  {
++    return;
++  }
++  if (!myQueryCache)
++  {
++    myQueryCache           = std::make_unique<QueryCache>();
++    myQueryCache->Surface  = anAdaptor->Surface();
++    myQueryCache->Revision = aSpline->myRevision.Value;
++    myQueryCache->AdaptorRange = anAdaptorRange;
++  }
++  constexpr size_t aCapacity = 8;
++  auto&            aCache    = *myQueryCache;
++  if (aCache.Entries.size() < aCapacity)
++  {
++    aCache.Entries.emplace_back();
++  }
++  auto& anEntry = aCache.Entries[aCache.Next];
++  anEntry.Roots.reserve(myF.NbExt());
++  anEntry.XYZ = aXYZ;
++  anEntry.Roots.clear();
++  for (int i = 1; i <= myF.NbExt(); ++i)
++  {
++    anEntry.Roots.push_back(myF.Point(i));
++  }
++  aCache.Next = (aCache.Next + 1) % aCapacity;
+ }
+ 
+ //=============================================================================
+diff --git a/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.hxx b/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.hxx
+index e1d45bde6f..30b5bedd15 100644
+--- a/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.hxx
++++ b/src/ModelingData/TKGeomBase/Extrema/Extrema_GenExtPS.hxx
+@@ -28,6 +28,8 @@
+ #include <Extrema_ExtFlag.hxx>
+ #include <Extrema_ExtAlgo.hxx>
+ 
++#include <memory>
++
+ class Adaptor3d_Surface;
+ 
+ //! It calculates all the extremum distances
+@@ -165,6 +167,8 @@ private:
+                  Extrema_POnSurfParams&   theScratch);
+ 
+ private:
++  struct QueryCache;
++
+   // disallow copies
+   Extrema_GenExtPS(const Extrema_GenExtPS&)            = delete;
+   Extrema_GenExtPS& operator=(const Extrema_GenExtPS&) = delete;
+@@ -194,6 +198,7 @@ private:
+   NCollection_Array2<Extrema_POnSurfParams>               myUEdgePntParams;
+   NCollection_Array2<Extrema_POnSurfParams>               myVEdgePntParams;
+   Extrema_POnSurfParams                                   myGridParam;
++  std::unique_ptr<QueryCache>                             myQueryCache;
+ };
+ 
+ #endif // _Extrema_GenExtPS_HeaderFile

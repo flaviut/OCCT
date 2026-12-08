@@ -1,0 +1,70 @@
+{
+  "exp": 65,
+  "title": "Keep sequence traversal without sharing iterator state",
+  "commit": "979aa32",
+  "hypothesis": "Retain direct sharing traversal and known model indices, but give each general module a fresh iterator so changes to its content cannot leak.",
+  "intuition": "Retain direct sharing traversal and known model indices, but give each general module a fresh iterator so changes to its content cannot leak.",
+  "prediction": "Retain at least half the Voron reader gain over the merged parsers.",
+  "status": "keep",
+  "metric": 10.874173466868042,
+  "resource": 1.8803443908691406,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 6.864433,
+      "read": 0.453185,
+      "transfer": 6.411248
+    },
+    {
+      "input": "voron #1",
+      "value": 17.399783,
+      "read": 5.862192,
+      "transfer": 11.537591
+    },
+    {
+      "input": "eixoy #2",
+      "value": 6.767075,
+      "read": 0.421976,
+      "transfer": 6.345099
+    },
+    {
+      "input": "voron #2",
+      "value": 17.299579,
+      "read": 6.008731,
+      "transfer": 11.290848
+    }
+  ],
+  "per_input": {
+    "eixoy": 6.815580161913951,
+    "voron": 17.34960865816163
+  },
+  "verdict": "Voron read 6.10 to 5.94 s; total 17.54 to 17.35 s. EixoY total unchanged.",
+  "reflection": "A fresh iterator preserves custom general modules that replace its content. Keep the smaller, repeatable graph gain.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.43239987511445926,
+        "transfer_s": 6.386910806894989,
+        "primary_metric": 6.819522410036131
+      },
+      "voron": {
+        "read_s": 6.097876803656499,
+        "transfer_s": 11.437547956433889,
+        "primary_metric": 17.53617996577504
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.43730217648669434,
+        "transfer_s": 6.378087744265675,
+        "primary_metric": 6.815580161913951
+      },
+      "voron": {
+        "read_s": 5.93500925006457,
+        "transfer_s": 11.413552745187102,
+        "primary_metric": 17.34960865816163
+      }
+    }
+  },
+  "patch": "0019-walk-sharing-sequences.patch"
+}

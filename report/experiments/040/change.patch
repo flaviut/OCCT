@@ -1,0 +1,201 @@
+commit 0c11dfc283849651fac8d9f7d8ef7b38d8d2257f
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 12:56:21 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 12:56:21 2026 -0500
+
+    Scope solid jobs to the requested STEP root
+    
+    Plan jobs only for reachable manifold shapes under the default
+    healing operation. Keep progress and cancellation active for workers.
+
+diff --git a/src/DataExchange/TKDESTEP/STEPControl/STEPControl_ActorRead.cxx b/src/DataExchange/TKDESTEP/STEPControl/STEPControl_ActorRead.cxx
+index 191e9bd192..7da69c1817 100644
+--- a/src/DataExchange/TKDESTEP/STEPControl/STEPControl_ActorRead.cxx
++++ b/src/DataExchange/TKDESTEP/STEPControl/STEPControl_ActorRead.cxx
+@@ -41,7 +41,6 @@
+ #include <OSD_Timer.hxx>
+ #include <OSD_ThreadPool.hxx>
+ #include <Message_Printer.hxx>
+-#include <Message_PrinterOStream.hxx>
+ #include <vector>
+ #include <Precision.hxx>
+ #include <Standard_ErrorHandler.hxx>
+@@ -226,6 +225,12 @@ bool NM_DETECTED = false;
+ 
+ struct SolidJob
+ {
++  SolidJob(const occ::handle<StepShape_ManifoldSolidBrep>& theSolid,
++           const occ::handle<StepShape_ShapeRepresentation>& theRep)
++      : Solid(theSolid), Rep(theRep)
++  {
++  }
++
+   occ::handle<StepShape_ManifoldSolidBrep> Solid;
+   occ::handle<StepShape_ShapeRepresentation> Rep;
+   occ::handle<Transfer_TransientProcess> Process;
+@@ -255,6 +260,76 @@ private:
+   SolidJobs* myPrevious;
+ };
+ 
++// Discover shapes belonging to this root, not every solid in the file.
++void collectSolids(const occ::handle<StepBasic_ProductDefinition>& theRoot,
++                   const Interface_Graph& theGraph,
++                   SolidJobs& theJobs)
++{
++  NCollection_IndexedMap<occ::handle<Standard_Transient>> aReachable;
++  aReachable.Add(theRoot);
++  for (int i = 1; i <= aReachable.Extent(); ++i)
++  {
++    const occ::handle<Standard_Transient> anEntity = aReachable(i);
++    if (auto aRep = occ::down_cast<StepShape_ShapeRepresentation>(anEntity))
++    {
++      if (aRep->IsKind(STANDARD_TYPE(StepShape_AdvancedBrepShapeRepresentation)))
++      {
++        for (int j = 1; j <= aRep->NbItems(); ++j)
++        {
++          const auto anItem = aRep->ItemsValue(j);
++          if (!occ::is_instance<StepShape_ManifoldSolidBrep>(anItem))
++          {
++            continue;
++          }
++          if (const size_t* anIndex = theJobs.Index.Seek(anItem))
++          {
++            theJobs.Items[*anIndex].Rep.Nullify();
++            continue;
++          }
++          theJobs.Index.Bind(anItem, theJobs.Items.size());
++          theJobs.Items.emplace_back(occ::down_cast<StepShape_ManifoldSolidBrep>(anItem), aRep);
++        }
++      }
++    }
++    for (Interface_EntityIterator anIter = theGraph.Sharings(anEntity); anIter.More(); anIter.Next())
++    {
++      const auto& aShared = anIter.Value();
++      if (auto aPDS = occ::down_cast<StepRepr_ProductDefinitionShape>(aShared))
++      {
++        aReachable.Add(aPDS);
++      }
++      else if (auto aUse = occ::down_cast<StepRepr_NextAssemblyUsageOccurrence>(aShared))
++      {
++        const auto aParent = aUse->RelatingProductDefinition();
++        const auto aChild = aUse->RelatedProductDefinition();
++        if (!aParent.IsNull() && !aChild.IsNull() && aReachable.Contains(aParent))
++        {
++          aReachable.Add(aChild);
++        }
++      }
++      else if (auto aDefinition = occ::down_cast<StepShape_ShapeDefinitionRepresentation>(aShared))
++      {
++        if (!aDefinition->UsedRepresentation().IsNull())
++        {
++          aReachable.Add(aDefinition->UsedRepresentation());
++        }
++      }
++      else if (auto aRelation = occ::down_cast<StepRepr_ShapeRepresentationRelationship>(aShared))
++      {
++        if (aRelation->IsKind(STANDARD_TYPE(StepRepr_ShapeRepresentationRelationshipWithTransformation)))
++        {
++          continue;
++        }
++        const auto aRelated = aRelation->Rep1() == anEntity ? aRelation->Rep2() : aRelation->Rep1();
++        if (!aRelated.IsNull())
++        {
++          aReachable.Add(aRelated);
++        }
++      }
++    }
++  }
++}
++
+ bool sameFactors(const StepData_Factors& theA, const StepData_Factors& theB)
+ {
+   return theA.CascadeUnit() == theB.CascadeUnit() && theA.LengthFactor() == theB.LengthFactor()
+@@ -458,40 +533,33 @@ occ::handle<Transfer_Binder> STEPControl_ActorRead::Transfer(
+   }
+   // [END] Get version of preprocessor (to detect I-Deas case) (ssv; 23.11.2010)
+   bool aTrsfUse = (aStepModel->InternalParameters.ReadRootTransformation == 1);
++  Message_ProgressScope aTransfer(theProgress, "Transfer STEP root", 2);
+   SolidJobs aJobs;
+-  if (!aStepModel->InternalParameters.ReadNonmanifold && aStepModel->NbEntities() > 10000
+-      && TP->TraceLevel() <= 1 && TP->NbMapped() <= 1)
+-  {
+-    for (int i = 1; i <= aStepModel->NbEntities(); ++i)
+-    {
+-      const auto aRep = occ::down_cast<StepShape_AdvancedBrepShapeRepresentation>(aStepModel->Value(i));
+-      if (aRep.IsNull())
++  const auto aRoot = occ::down_cast<StepBasic_ProductDefinition>(start);
++  const auto& aParams = aStepModel->InternalParameters;
++  const auto aFlags = GetProcessingFlags().first;
++  if (!aRoot.IsNull() && TP->HasGraph() && !aParams.ReadNonmanifold && !myNMTool.IsIDEASCase()
++      && aParams.ReadAssemblyLevel == DESTEP_Parameters::ReadMode_AssemblyLevel_All
++      && aParams.ReadShapeRepr == DESTEP_Parameters::ReadMode_ShapeRepr_All
++      && aFlags.count() == 1 && aFlags.test(ShapeProcess::Operation::FixShape)
++      && TP->TraceLevel() <= 1 && aTransfer.More())
++  {
++    collectSolids(aRoot, TP->Graph(), aJobs);
++    if (aJobs.Items.size() >= 32 && aTransfer.More())
++    {
++      const int aNbJobs = static_cast<int>(aJobs.Items.size());
++      Message_ProgressScope aPreparation(aTransfer.Next(), "Translate independent solids", aNbJobs);
++      std::vector<Message_ProgressRange> aRanges;
++      aRanges.reserve(aNbJobs);
++      for (int i = 0; i < aNbJobs; ++i)
+       {
+-        continue;
++        aRanges.push_back(aPreparation.Next());
+       }
+-      for (int j = 1; j <= aRep->NbItems(); ++j)
+-      {
+-        const auto& anItem = aRep->ItemsValue(j);
+-        if (!occ::is_instance<StepShape_ManifoldSolidBrep>(anItem))
+-        {
+-          continue;
+-        }
+-        if (aJobs.Index.IsBound(anItem))
+-        {
+-          aJobs.Items[aJobs.Index.Find(anItem)].Rep.Nullify();
+-          continue;
+-        }
+-        aJobs.Index.Bind(anItem, aJobs.Items.size());
+-        aJobs.Items.push_back({occ::down_cast<StepShape_ManifoldSolidBrep>(anItem), aRep});
+-      }
+-    }
+-    if (aJobs.Items.size() >= 32)
+-    {
+-      const auto aFlags = GetProcessingFlags().first;
+-      OSD_ThreadPool::Launcher aLauncher(*OSD_ThreadPool::DefaultPool(), 6);
+-      aLauncher.Perform(0, static_cast<int>(aJobs.Items.size()), [&](int, int theIndex) {
++      const auto aPool = OSD_ThreadPool::DefaultPool();
++      OSD_ThreadPool::Launcher aLauncher(*aPool, std::min(6, aPool->NbDefaultThreadsToLaunch()));
++      aLauncher.Perform(0, aNbJobs, [&](int, int theIndex) {
+         SolidJob& aJob = aJobs.Items[theIndex];
+-        if (aJob.Rep.IsNull())
++        if (aJob.Rep.IsNull() || aRanges[theIndex].UserBreak())
+         {
+           return;
+         }
+@@ -509,7 +577,8 @@ occ::handle<Transfer_Binder> STEPControl_ActorRead::Transfer(
+           anActor.PrepareUnits(aJob.Rep, aProcess, aJob.Factors);
+           aJob.Precision = anActor.myPrecision;
+           aJob.MaxTol = anActor.myMaxTol;
+-          if (!anActor.TransferEntity(aJob.Solid, aProcess, aJob.Factors, true, {}).IsNull())
++          if (!anActor.TransferEntity(aJob.Solid, aProcess, aJob.Factors, true, aRanges[theIndex])
++                 .IsNull())
+           {
+             aJob.Process = aProcess;
+           }
+@@ -522,8 +591,12 @@ occ::handle<Transfer_Binder> STEPControl_ActorRead::Transfer(
+       aJobs.Owner = this;
+     }
+   }
++  if (!aTransfer.More())
++  {
++    return {};
++  }
+   SolidScope aScope(aJobs);
+-  return TransferShape(start, TP, aLocalFactors, true, aTrsfUse, theProgress);
++  return TransferShape(start, TP, aLocalFactors, true, aTrsfUse, aTransfer.Next(2));
+ }
+ 
+ // ============================================================================

@@ -1,0 +1,65 @@
+{
+  "exp": 23,
+  "title": "Use the analytic axial-cylinder deviation",
+  "commit": "6fa13ac",
+  "hypothesis": "Find line-to-line maximum at endpoints for a line on a cylinder axis direction.",
+  "intuition": "Find line-to-line maximum at endpoints for a line on a cylinder axis direction.",
+  "prediction": "Avoid unnecessary Brent searches; aim for at least 4% on Voron.",
+  "status": "discard",
+  "metric": 32.27546326386132,
+  "resource": 1.7258720397949219,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 13.519894,
+      "read": 0.766576,
+      "transfer": 12.753318
+    },
+    {
+      "input": "voron #1",
+      "value": 76.961325,
+      "read": 12.333743,
+      "transfer": 64.627582
+    },
+    {
+      "input": "eixoy #2",
+      "value": 13.516848,
+      "read": 0.769727,
+      "transfer": 12.747121
+    },
+    {
+      "input": "voron #2",
+      "value": 77.155819,
+      "read": 12.563619,
+      "transfer": 64.5922
+    }
+  ],
+  "per_input": {
+    "eixoy": 13.518370914208264,
+    "voron": 77.05851063769775
+  },
+  "verdict": "Both inputs were flat in the paired wave; geometry checks passed.",
+  "reflection": "The axial-cylinder case is not a material cost.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.769540757770503,
+        "primary_metric": 13.504100536542781
+      },
+      "voron": {
+        "read_s": 12.363668942276641,
+        "primary_metric": 77.07229893938012
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.7681498843012345,
+        "primary_metric": 13.518370914208264
+      },
+      "voron": {
+        "read_s": 12.44815038051505,
+        "primary_metric": 77.05851063769774
+      }
+    }
+  }
+}

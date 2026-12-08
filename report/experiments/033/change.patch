@@ -1,0 +1,88 @@
+commit 82f96109e9adba83675612f41abae02dfc0038c6
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 12:11:11 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 12:11:11 2026 -0500
+
+    Reuse reciprocals in spline span evaluation
+    
+    Compare this independently of changing the interior Brent seed.
+
+diff --git a/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx b/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
+index e139640a07..faf1a1fadd 100644
+--- a/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
++++ b/src/ModelingData/TKGeomBase/GeomLib/GeomLib_CheckCurveOnSurface.cxx
+@@ -234,7 +234,7 @@ private:
+     CompensatedPoint                     Origin; // Common coordinates excluded from interpolation.
+     std::array<CompensatedReal, 2>       First;  // Lower parameter bounds in each direction.
+     std::array<CompensatedReal, 2>       Last;   // Upper parameter bounds in each direction.
+-    std::array<CompensatedReal, 2>       Length; // Exact knot differences.
++    std::array<CompensatedReal, 2>       Scale; // Reciprocal of each nonzero span.
+   };
+ 
+   // Evaluate polynomial and rational curves without rounding intermediate coordinates.
+@@ -258,7 +258,7 @@ private:
+   // Normalize inside a positive knot span and keep the Horner ratio at most one.
+   static BernsteinParameter parameterData(const CompensatedReal& theParameter,
+                                           const CompensatedReal& theFirst,
+-                                          const CompensatedReal& theLength,
++                                          const CompensatedReal& theScale,
+                                           size_t                 theDegree);
+   // Evaluate binomial-weighted poles in the stable parameter direction.
+   template <class CoefficientAccessor>
+@@ -654,14 +654,14 @@ void BSplineResidual::extractBezier(size_t                            theDegree,
+ BSplineResidual::BernsteinParameter BSplineResidual::parameterData(
+   const CompensatedReal& theParameter,
+   const CompensatedReal& theFirst,
+-  const CompensatedReal& theLength,
++  const CompensatedReal& theScale,
+   size_t                 theDegree)
+ {
+   if (theDegree == 0)
+   {
+     return {0.0, 1.0, false};
+   }
+-  const CompensatedReal  aU         = (theParameter - theFirst) / theLength;
++  const CompensatedReal  aU         = (theParameter - theFirst) * theScale;
+   const CompensatedReal  aV         = 1.0 - aU;
+   const bool             isReversed = aV < aU;
+   const CompensatedReal& aLarge     = isReversed ? aU : aV;
+@@ -801,7 +801,7 @@ void BSplineResidual::initSurfaceCache(PolynomialCache& theCache,
+     const size_t             aConstantDegree = (aDirection == 0 ? aNbRows : aNbColumns) - 1;
+     const BernsteinParameter aFixed          = parameterData(aParameter,
+                                                     theCache.First[aDirection],
+-                                                    theCache.Length[aDirection],
++                                                    theCache.Scale[aDirection],
+                                                     aConstantDegree);
+     NCollection_Array2<CompensatedPoint> aReduced(aDirection == 0 ? size_t{1} : aNbRows,
+                                                   aDirection == 1 ? size_t{1} : aNbColumns);
+@@ -922,7 +922,10 @@ void BSplineResidual::initPolynomialCache(PolynomialCache&
+   {
+     theCache.First[aDirection]  = theFirst[aDirection];
+     theCache.Last[aDirection]   = theLast[aDirection];
+-    theCache.Length[aDirection] = theCache.Last[aDirection] - theCache.First[aDirection];
++    theCache.Scale[aDirection] = theFirst[aDirection] == theLast[aDirection]
++                                    ? CompensatedReal(0.0)
++                                    : CompensatedReal(1.0)
++                                        / (theCache.Last[aDirection] - theCache.First[aDirection]);
+   }
+ }
+ 
+@@ -936,7 +939,7 @@ BSplineResidual::CompensatedPoint BSplineResidual::cacheValue(const PolynomialCa
+   const size_t             aUDegree = theCache.Coefficients.NbRows() - 1;
+   const size_t             aVDegree = theCache.Coefficients.NbColumns() - 1;
+   const BernsteinParameter aU =
+-    parameterData(theU, theCache.First[0], theCache.Length[0], aUDegree);
++    parameterData(theU, theCache.First[0], theCache.Scale[0], aUDegree);
+   CompensatedPoint aResult;
+   CompensatedReal  aFactor = aU.Factor;
+   if (aVDegree == 0)
+@@ -948,7 +951,7 @@ BSplineResidual::CompensatedPoint BSplineResidual::cacheValue(const PolynomialCa
+   else
+   {
+     const BernsteinParameter aV =
+-      parameterData(theV, theCache.First[1], theCache.Length[1], aVDegree);
++      parameterData(theV, theCache.First[1], theCache.Scale[1], aVDegree);
+     aResult = horner(aU, aUDegree, theDimension, [&](size_t theUIndex) {
+       return horner(aV, aVDegree, theDimension, [&](size_t theVIndex) -> const CompensatedPoint& {
+         return theCache.Coefficients.At(theUIndex, theVIndex);

@@ -1,0 +1,15 @@
+{
+  "exp": 55,
+  "title": "Confirm the bounded parallel reader",
+  "commit": "4b935c4",
+  "hypothesis": "Restrict speculative reads to local file buffers and keep the serial path for custom streams; check merged record counts.",
+  "intuition": "Restrict speculative reads to local file buffers and keep the serial path for custom streams; check merged record counts.",
+  "prediction": "Preserve the parser gain, geometry and XCAF output, original diagnostics and ReadStream behavior.",
+  "status": "crash",
+  "metric": 0.0,
+  "resource": 0.0,
+  "measurements": [],
+  "per_input": {},
+  "verdict": "The bounded prototype did not compile: Standard_Failure has no static Raise method.",
+  "reflection": "Use the exception constructor and tighten section matching before measuring again."
+}

@@ -1,0 +1,40 @@
+commit 113384482fffa74cc9adca741de91ecd766bec48
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 15:55:41 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 15:55:41 2026 -0500
+
+    Find model reports with one lookup
+    
+    A report lookup already tells whether its entity number is bound.
+    Avoid a second lookup when graph and validation find a report.
+
+diff --git a/src/DataExchange/TKXSBase/Interface/Interface_InterfaceModel.cxx b/src/DataExchange/TKXSBase/Interface/Interface_InterfaceModel.cxx
+index 6e40de8b08..2690238b9a 100644
+--- a/src/DataExchange/TKXSBase/Interface/Interface_InterfaceModel.cxx
++++ b/src/DataExchange/TKXSBase/Interface/Interface_InterfaceModel.cxx
+@@ -343,20 +343,10 @@ occ::handle<Interface_ReportEntity> Interface_InterfaceModel::ReportEntity(
+   const int  num,
+   const bool semantic) const
+ {
+-  occ::handle<Interface_ReportEntity> rep;
+-  if (!IsReportEntity(num, semantic))
+-  {
+-    return rep;
+-  }
+-  if (semantic)
+-  {
+-    rep = occ::down_cast<Interface_ReportEntity>(therepch.Find(num));
+-  }
+-  else
+-  {
+-    rep = occ::down_cast<Interface_ReportEntity>(thereports.Find(num));
+-  }
+-  return rep;
++  const auto& aReports = semantic ? therepch : thereports;
++  const auto* aReport  = aReports.Seek(num);
++  return aReport == nullptr ? occ::handle<Interface_ReportEntity>()
++                            : occ::down_cast<Interface_ReportEntity>(*aReport);
+ }
+ 
+ //=================================================================================================

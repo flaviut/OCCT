@@ -1,0 +1,66 @@
+{
+  "exp": 32,
+  "title": "Seed only the endpoint brackets",
+  "commit": "89c8a40",
+  "hypothesis": "Apply sampled Brent seeds only to outer brackets and retain the interior search to avoid the rational-surface parameter regression.",
+  "intuition": "Apply sampled Brent seeds only to outer brackets and retain the interior search to avoid the rational-surface parameter regression.",
+  "prediction": "Reduce Voron total by at least 3% and pass all focused geometry tests.",
+  "status": "keep",
+  "metric": 35.61009329950062,
+  "resource": 1.7263526916503906,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 16.719126,
+      "read": 0.87498,
+      "transfer": 15.844146
+    },
+    {
+      "input": "voron #1",
+      "value": 76.45379,
+      "read": 14.762736,
+      "transfer": 61.691054
+    },
+    {
+      "input": "eixoy #2",
+      "value": 16.607038,
+      "read": 0.836296,
+      "transfer": 15.770742
+    },
+    {
+      "input": "voron #2",
+      "value": 75.750879,
+      "read": 14.599652,
+      "transfer": 61.151227
+    }
+  ],
+  "per_input": {
+    "eixoy": 16.662987751564483,
+    "voron": 76.10152295047322
+  },
+  "verdict": "Matched serial ABBA: EixoY 10.30 to 10.07 s; Voron 73.53 to 68.38 s. All 83 focused tests passed; topology, geometry and XCAF metadata matched.",
+  "reflection": "Keep endpoint warm starts. The maximum tolerance shift against the original was 1.74e-12 model units.",
+  "patch": "0010-seed-brent-at-sampled-endpoints.patch",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.8621822305174237,
+        "primary_metric": 16.664560055669998
+      },
+      "voron": {
+        "read_s": 14.783183997004704,
+        "primary_metric": 83.19995519082113
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.8554193556846841,
+        "primary_metric": 16.662987751564483
+      },
+      "voron": {
+        "read_s": 14.680967548764352,
+        "primary_metric": 76.10152295047327
+      }
+    }
+  }
+}

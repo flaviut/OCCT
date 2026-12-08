@@ -1,0 +1,43 @@
+{
+  "exp": 37,
+  "title": "Lower the parallel launch threshold",
+  "commit": "c6f6a53",
+  "hypothesis": "Run checks with 12 or more spans in parallel rather than requiring 24.",
+  "intuition": "Run checks with 12 or more spans in parallel rather than requiring 24.",
+  "prediction": "Improve Voron by an additional 3% without regressing EixoY on six cores.",
+  "status": "discard",
+  "metric": 23.419250774707688,
+  "resource": 1.7358512878417969,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 9.701811,
+      "read": 0.758119,
+      "transfer": 8.943692
+    },
+    {
+      "input": "voron #1",
+      "value": 56.353629,
+      "read": 10.433398,
+      "transfer": 45.92023
+    },
+    {
+      "input": "eixoy #2",
+      "value": 9.774562,
+      "read": 0.782836,
+      "transfer": 8.991726
+    },
+    {
+      "input": "voron #2",
+      "value": 56.28854,
+      "read": 10.369516,
+      "transfer": 45.919024
+    }
+  ],
+  "per_input": {
+    "eixoy": 9.738118562216316,
+    "voron": 56.32107509726409
+  },
+  "verdict": "With the lower threshold, Voron improved from 59.03 to 56.32 s, but EixoY regressed from 9.52 to 9.74 s. Both imports and 147 focused tests passed.",
+  "reflection": "Keep the 24-span threshold to avoid the EixoY regression."
+}

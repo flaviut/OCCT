@@ -1,0 +1,41 @@
+commit db072e17479d300bfabecfd9d09f6c0f05b18f73
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 11:53:37 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 11:53:37 2026 -0500
+
+    Reuse the sharing graph iterator
+    
+    Graph construction already has each entity number. Avoid hashing it
+    again and reuse the iterator for outgoing references.
+
+diff --git a/src/DataExchange/TKXSBase/Interface/Interface_Graph.cxx b/src/DataExchange/TKXSBase/Interface/Interface_Graph.cxx
+index ac2e17b571..eb8fe0ce94 100644
+--- a/src/DataExchange/TKXSBase/Interface/Interface_Graph.cxx
++++ b/src/DataExchange/TKXSBase/Interface/Interface_Graph.cxx
+@@ -191,22 +191,16 @@ void Interface_Graph::Evaluate()
+     new NCollection_IncAllocator(NCollection_IncAllocator::THE_MINIMUM_BLOCK_SIZE);
+   occ::handle<NCollection_HSequence<occ::handle<Standard_Transient>>> aListOfEntities =
+     new NCollection_HSequence<occ::handle<Standard_Transient>>();
++  Interface_EntityIterator anIter(aListOfEntities);
+   for (int i = 1; i <= anEntityNumber; i++)
+   {
+     aListOfEntities->Clear(anAlloc2);
+     anAlloc2->Reset();
+     const occ::handle<Standard_Transient>& anEntity = themodel->Value(i);
+-    Interface_EntityIterator               anIter(aListOfEntities);
+-    const int                              aNumber = EntityNumber(anEntity);
+-    if (aNumber == 0)
+-    {
+-      continue;
+-    }
+-
+     occ::handle<Standard_Transient> aCurEnt = anEntity;
+-    if (themodel->IsRedefinedContent(aNumber))
++    if (themodel->IsRedefinedContent(i))
+     {
+-      aCurEnt = themodel->ReportEntity(aNumber)->Content();
++      aCurEnt = themodel->ReportEntity(i)->Content();
+     }
+ 
+     occ::handle<Interface_GeneralModule> aModule;

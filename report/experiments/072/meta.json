@@ -1,0 +1,69 @@
+{
+  "exp": 72,
+  "title": "Skip repeated cell tests for proven common corners",
+  "commit": "d26821c",
+  "hypothesis": "Reuse strict edge endpoint decisions to select the original corner without face arithmetic. The shadow census found 89.2% eligible EixoY cells.",
+  "intuition": "Reuse strict edge endpoint decisions to select the original corner without face arithmetic. The shadow census found 89.2% eligible EixoY cells.",
+  "prediction": "Reduce EixoY transfer 4% or more over the exact-grid control while preserving shape and labels.",
+  "status": "discard",
+  "metric": 10.446645289222511,
+  "resource": 1.8821144104003906,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 6.151189,
+      "read": 0.449751,
+      "transfer": 5.701438
+    },
+    {
+      "input": "voron #1",
+      "value": 17.582874,
+      "read": 5.977667,
+      "transfer": 11.605206
+    },
+    {
+      "input": "eixoy #2",
+      "value": 6.252472,
+      "read": 0.443838,
+      "transfer": 5.808634
+    },
+    {
+      "input": "voron #2",
+      "value": 17.61192,
+      "read": 6.10516,
+      "transfer": 11.50676
+    }
+  ],
+  "per_input": {
+    "eixoy": 6.201623738119558,
+    "voron": 17.59739100713739
+  },
+  "verdict": "Despite 89.2% eligible cells on EixoY, transfer rose from 5.58 to 5.75 s. Voron total rose from 17.47 to 17.60 s.",
+  "reflection": "The saved face comparisons did not pay for recording and reading strict endpoint certificates. An 8\u00d78 tile oracle exposed only 25.3% of EixoY cells after halos, before the cost of proving a tile.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.4592352767286067,
+        "transfer_s": 5.575362451737107,
+        "primary_metric": 6.034954963825165
+      },
+      "voron": {
+        "read_s": 6.071853828822628,
+        "transfer_s": 11.401315939057469,
+        "primary_metric": 17.473789129128928
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.44678471811153075,
+        "transfer_s": 5.754786409215549,
+        "primary_metric": 6.201623738119558
+      },
+      "voron": {
+        "read_s": 6.041077177268967,
+        "transfer_s": 11.555878166221722,
+        "primary_metric": 17.59739100713739
+      }
+    }
+  }
+}

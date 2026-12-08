@@ -1,0 +1,69 @@
+{
+  "exp": 82,
+  "title": "Avoid redundant replacement-key copies",
+  "commit": "e337efd",
+  "hypothesis": "The renewed Voron profile attributes about 1% of aggregate CPU to IsRecorded itself, before lookup and Value costs. Avoid copying handles on the normal no-location path and use one replacement lookup.",
+  "intuition": "The renewed Voron profile attributes about 1% of aggregate CPU to IsRecorded itself, before lookup and Value costs. Avoid copying handles on the normal no-location path and use one replacement lookup.",
+  "prediction": "Save at least 0.15 s Voron transfer without changing replacement or location semantics.",
+  "status": "discard",
+  "metric": 7.900191719881654,
+  "resource": 1.8422584533691406,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 4.07184,
+      "read": 0.439204,
+      "transfer": 3.632635
+    },
+    {
+      "input": "voron #1",
+      "value": 15.351974,
+      "read": 6.013976,
+      "transfer": 9.337998
+    },
+    {
+      "input": "eixoy #2",
+      "value": 4.056805,
+      "read": 0.414068,
+      "transfer": 3.642737
+    },
+    {
+      "input": "voron #2",
+      "value": 15.360716,
+      "read": 6.030447,
+      "transfer": 9.330269
+    }
+  ],
+  "per_input": {
+    "eixoy": 4.064315547690656,
+    "voron": 15.356344377923543
+  },
+  "verdict": "Voron transfer saved 0.08 s (9.41 \u2192 9.33 s), below the 0.15 s gate; total was flat. Both outputs and 21 reshape tests matched.",
+  "reflection": "The seemingly hot lookup is spread across workers and occupies little of the wall-clock critical path.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.43456385218515353,
+        "transfer_s": 3.6650162864882336,
+        "primary_metric": 4.099712497954704
+      },
+      "voron": {
+        "read_s": 5.899150920345318,
+        "transfer_s": 9.41229906171919,
+        "primary_metric": 15.311629710323132
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.42645084344153894,
+        "transfer_s": 3.637682493290886,
+        "primary_metric": 4.064315547690656
+      },
+      "voron": {
+        "read_s": 6.022205868888243,
+        "transfer_s": 9.334132700013539,
+        "primary_metric": 15.356344377923543
+      }
+    }
+  }
+}

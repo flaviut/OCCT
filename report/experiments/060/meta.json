@@ -1,0 +1,95 @@
+{
+  "exp": 60,
+  "title": "Record re2c token spans directly",
+  "commit": "ce25560",
+  "hypothesis": "Eliminate the scratch token copy that direct slice scanning introduced; leave grammar, allocation and fallback unchanged.",
+  "intuition": "Eliminate the scratch token copy that direct slice scanning introduced; leave grammar, allocation and fallback unchanged.",
+  "prediction": "Save at least 10% of single-core scan and parse time and at least 3% of 12-core reader time against full-table Flex.",
+  "status": "discard",
+  "metric": 11.408271144366532,
+  "resource": 1.8797569274902344,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 7.025548,
+      "read": 0.512429,
+      "transfer": 6.513119
+    },
+    {
+      "input": "voron #1",
+      "value": 17.771242,
+      "read": 6.240572,
+      "transfer": 11.53067
+    },
+    {
+      "input": "eixoy #2",
+      "value": 7.675648,
+      "read": 0.462586,
+      "transfer": 7.213062
+    },
+    {
+      "input": "voron #2",
+      "value": 17.67528,
+      "read": 6.240141,
+      "transfer": 11.435138
+    }
+  ],
+  "per_input": {
+    "eixoy": 7.34340748257265,
+    "voron": 17.723196052003708
+  },
+  "verdict": "Direct token spans cut isolated single-core scan and parse by 13% on EixoY and 7% on Voron. Twelve-core STEP read rose from 0.453 to 0.487 s and from 6.153 to 6.240 s, respectively.",
+  "reflection": "Both lexers received input views. Ordered record streams, geometry, XCAF metadata, and valid/malformed reader diagnostics matched. The isolated lexer gain does not justify maintaining two lexers for the retained reader; restore tuned Flex/Bison.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.45330492138515327,
+        "transfer_s": 6.518129881098949,
+        "primary_metric": 6.972390985209593,
+        "peak_rss_kib": 191730.3318726591
+      },
+      "voron": {
+        "read_s": 6.153155256190437,
+        "transfer_s": 11.498300044860544,
+        "primary_metric": 17.651652174697045,
+        "peak_rss_kib": 1970567.9881617888
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.48687008677264204,
+        "transfer_s": 6.8541615942708844,
+        "primary_metric": 7.343407482572651,
+        "peak_rss_kib": 204225.83194101573
+      },
+      "voron": {
+        "read_s": 6.2403564962790385,
+        "transfer_s": 11.482804652281603,
+        "primary_metric": 17.723196052003715,
+        "peak_rss_kib": 1957527.490851661
+      }
+    }
+  },
+  "syntax_parsing": {
+    "control": {
+      "eixoy": {
+        "1": 0.24109295840608866,
+        "12": 0.037966999986830674
+      },
+      "voron": {
+        "1": 3.8200358010111635,
+        "12": 0.4596069748491639
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "1": 0.21017096223075157,
+        "12": 0.026284838196192116
+      },
+      "voron": {
+        "1": 3.566491302425116,
+        "12": 0.43101675556177627
+      }
+    }
+  }
+}

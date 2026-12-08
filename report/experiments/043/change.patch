@@ -1,0 +1,24 @@
+commit 0bc6171f9c63b41f9d9aaac13f603ddb3264fb4a
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 13:06:30 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 13:06:30 2026 -0500
+
+    Try twelve workers for STEP solid transfer
+    
+    Measure whether a second cache domain can improve import latency
+    beyond the six-worker variant.
+
+diff --git a/src/DataExchange/TKDESTEP/STEPControl/STEPControl_ActorRead.cxx b/src/DataExchange/TKDESTEP/STEPControl/STEPControl_ActorRead.cxx
+index 7ec294d5b8..10d85cdf91 100644
+--- a/src/DataExchange/TKDESTEP/STEPControl/STEPControl_ActorRead.cxx
++++ b/src/DataExchange/TKDESTEP/STEPControl/STEPControl_ActorRead.cxx
+@@ -550,7 +550,7 @@ occ::handle<Transfer_Binder> STEPControl_ActorRead::Transfer(
+     if (aJobs.Items.size() >= 32 && !theProgress.UserBreak())
+     {
+       const auto& aPool = OSD_ThreadPool::DefaultPool();
+-      const int aNbThreads = std::clamp(aPool->NbDefaultThreadsToLaunch(), 1, 6);
++      const int aNbThreads = std::clamp(aPool->NbDefaultThreadsToLaunch(), 1, 12);
+       OSD_ThreadPool::Launcher aLauncher(*aPool, aNbThreads);
+       if (!aLauncher.HasThreads())
+       {

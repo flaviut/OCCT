@@ -1,0 +1,65 @@
+{
+  "exp": 33,
+  "title": "Test cached reciprocals with the endpoint seed",
+  "commit": "82f9610",
+  "hypothesis": "Measure compensated reciprocals against the passing endpoint-seeded solver.",
+  "intuition": "Measure compensated reciprocals against the passing endpoint-seeded solver.",
+  "prediction": "Improve Voron by at least 2% with all focused tests and both imports passing.",
+  "status": "discard",
+  "metric": 33.91945095103262,
+  "resource": 1.7260322570800781,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 15.527274,
+      "read": 0.899466,
+      "transfer": 14.627808
+    },
+    {
+      "input": "voron #1",
+      "value": 74.733639,
+      "read": 14.027446,
+      "transfer": 60.706193
+    },
+    {
+      "input": "eixoy #2",
+      "value": 15.300104,
+      "read": 0.86658,
+      "transfer": 14.433524
+    },
+    {
+      "input": "voron #2",
+      "value": 74.557189,
+      "read": 13.685566,
+      "transfer": 60.871623
+    }
+  ],
+  "per_input": {
+    "eixoy": 15.413270484763967,
+    "voron": 74.64536186248125
+  },
+  "verdict": "All 56 tests and both imports passed. Voron was 1.7% faster in the paired run; EixoY was flat.",
+  "reflection": "The small gain does not justify changing compensated arithmetic and its rounding behavior.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.8496100855545442,
+        "primary_metric": 15.382287707533298
+      },
+      "voron": {
+        "read_s": 13.911631961931713,
+        "primary_metric": 75.91472585023749
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.8828698920452549,
+        "primary_metric": 15.413270484763965
+      },
+      "voron": {
+        "read_s": 13.855451564075276,
+        "primary_metric": 74.64536186248125
+      }
+    }
+  }
+}

@@ -1,0 +1,96 @@
+commit c333f0b9d3f62749fdbe451fb760d30b175dd0a4
+Author:     Flaviu Tamas <me@flaviutamas.com>
+AuthorDate: Mon Dec 7 09:41:57 2026 -0500
+Commit:     Flaviu Tamas <me@flaviutamas.com>
+CommitDate: Mon Dec 7 09:41:57 2026 -0500
+
+    Copy rebuilt shapes only when children change
+    
+    Avoid constructing discarded topology in the recursive replacement
+    walk. Buffer the child results and materialize only changed shapes.
+
+diff --git a/src/ModelingAlgorithms/TKShHealing/ShapeBuild/ShapeBuild_ReShape.cxx b/src/ModelingAlgorithms/TKShHealing/ShapeBuild/ShapeBuild_ReShape.cxx
+index bb0cc67b63..7fe92c521d 100644
+--- a/src/ModelingAlgorithms/TKShHealing/ShapeBuild/ShapeBuild_ReShape.cxx
++++ b/src/ModelingAlgorithms/TKShHealing/ShapeBuild/ShapeBuild_ReShape.cxx
+@@ -24,6 +24,7 @@
+ 
+ #include <BRep_Builder.hxx>
+ #include <BRep_Tool.hxx>
++#include <NCollection_LocalArray.hxx>
+ #include <ShapeBuild_Edge.hxx>
+ #include <ShapeBuild_ReShape.hxx>
+ #include <ShapeExtend.hxx>
+@@ -306,13 +307,11 @@ TopoDS_Shape ShapeBuild_ReShape::applyImpl(const TopoDS_Shape&
+ 
+   BRep_Builder aBuilder;
+ 
+-  TopoDS_Shape       aResult  = theShape.EmptyCopied();
+-  TopAbs_Orientation anOrient = theShape.Orientation();
+-  aResult.Orientation(TopAbs_FORWARD); // protect against INTERNAL or EXTERNAL shapes
+-  bool aModif     = false;
+-  int  aLocStatus = myStatus;
+-
+-  // Apply recorded modifications to subshapes
++  // Copy only after a substitution changes the original children.
++  NCollection_LocalArray<TopoDS_Shape, 16> aChildren(theShape.NbChildren());
++  size_t aCount = 0;
++  bool aModif = false;
++  int aLocStatus = myStatus;
+   theInFlight.Add(theShape.TShape());
+   for (TopoDS_Iterator anIt(theShape, false); anIt.More(); anIt.Next())
+   {
+@@ -326,20 +325,36 @@ TopoDS_Shape ShapeBuild_ReShape::applyImpl(const TopoDS_Shape&
+       }
+       aModif = true;
+     }
+-    if (aNewShape.IsNull())
++    aChildren[aCount++] = std::move(aNewShape);
++  }
++  theInFlight.Remove(theShape.TShape());
++  if (!aModif)
++  {
++    return theShape;
++  }
++
++  TopoDS_Shape aResult = theShape.EmptyCopied();
++  const TopAbs_Orientation anOrient = theShape.Orientation();
++  aResult.Orientation(TopAbs_FORWARD); // protect against INTERNAL or EXTERNAL shapes
++  size_t anIndex = 0;
++  for (TopoDS_Iterator anIt(theShape, false); anIt.More(); anIt.Next())
++  {
++    const TopoDS_Shape& aChild = aChildren[anIndex++];
++    if (aChild.IsNull())
+     {
+       aLocStatus |= ShapeExtend::EncodeStatus(ShapeExtend_DONE4);
+       continue;
+     }
+     aLocStatus |= ShapeExtend::EncodeStatus(ShapeExtend_DONE3);
+-    if (aST == TopAbs_COMPOUND || aNewShape.ShapeType() == aSh.ShapeType())
++    const TopoDS_Shape& aSh = anIt.Value();
++    if (aST == TopAbs_COMPOUND || aChild.ShapeType() == aSh.ShapeType())
+     {
+       // Fix for SAMTECH bug OCC322 about absence internal vertices after sewing
+-      aBuilder.Add(aResult, aNewShape);
++      aBuilder.Add(aResult, aChild);
+       continue;
+     }
+     int aNbItems = 0;
+-    for (TopoDS_Iterator aSubIt(aNewShape); aSubIt.More(); aSubIt.Next(), aNbItems++)
++    for (TopoDS_Iterator aSubIt(aChild); aSubIt.More(); aSubIt.Next(), aNbItems++)
+     {
+       const TopoDS_Shape& aSubSh = aSubIt.Value();
+       if (aSubSh.ShapeType() == aSh.ShapeType())
+@@ -356,12 +371,6 @@ TopoDS_Shape ShapeBuild_ReShape::applyImpl(const TopoDS_Shape&
+       aLocStatus |= ShapeExtend::EncodeStatus(ShapeExtend_FAIL1);
+     }
+   }
+-  theInFlight.Remove(theShape.TShape());
+-  if (!aModif)
+-  {
+-    return theShape;
+-  }
+-
+   // Restore range on edge broken by EmptyCopied()
+   if (aST == TopAbs_EDGE)
+   {

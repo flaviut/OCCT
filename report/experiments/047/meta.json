@@ -1,0 +1,44 @@
+{
+  "exp": 47,
+  "title": "Stream the projection grid through three edge rows",
+  "commit": "121b75d",
+  "hypothesis": "Use rolling rows for the mesh edge projections instead of materializing two full edge grids. Keep every distance calculation and extremum candidate.",
+  "intuition": "Use rolling rows for the mesh edge projections instead of materializing two full edge grids. Keep every distance calculation and extremum candidate.",
+  "prediction": "Cut EixoY total by at least 4%, without changing either import.",
+  "status": "keep",
+  "metric": 12.288762290966885,
+  "resource": 1.8811798095703125,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 7.269326,
+      "read": 0.740027,
+      "transfer": 6.529298
+    },
+    {
+      "input": "voron #1",
+      "value": 21.002827,
+      "read": 9.423245,
+      "transfer": 11.579582
+    },
+    {
+      "input": "eixoy #2",
+      "value": 7.128488,
+      "read": 0.662821,
+      "transfer": 6.465667
+    },
+    {
+      "input": "voron #2",
+      "value": 20.953822,
+      "read": 9.470454,
+      "transfer": 11.483367
+    }
+  ],
+  "per_input": {
+    "eixoy": 7.1985625758958305,
+    "voron": 20.978310190642006
+  },
+  "verdict": "Twelve-core ABBA: EixoY 7.51 to 7.20 s; Voron 20.94 to 20.98 s. Both output checks passed.",
+  "reflection": "Projection keeps the same distance evaluations and candidate order while using one U-edge row and two V-edge rows.",
+  "patch": "patches/0014-stream-projection-edge-rows.patch"
+}

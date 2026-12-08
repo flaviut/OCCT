@@ -1,0 +1,31 @@
+{
+  "exp": 20,
+  "title": "Measure the cost ceiling of healing",
+  "commit": "0b0436b",
+  "hypothesis": "Disable shape processing as a diagnostic only, not a candidate.",
+  "intuition": "Disable shape processing as a diagnostic only, not a candidate.",
+  "prediction": "If removing all healing cannot reach 10x, further healing work alone cannot reach it either.",
+  "status": "discard",
+  "metric": 3.3126607179178493,
+  "resource": 1.6104087829589844,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 0.824372,
+      "read": 0.675412,
+      "transfer": 0.14896
+    },
+    {
+      "input": "voron #1",
+      "value": 13.311613,
+      "read": 9.832958,
+      "transfer": 3.478655
+    }
+  ],
+  "per_input": {
+    "eixoy": 0.824372,
+    "voron": 13.311613
+  },
+  "verdict": "Healing-free diagnostic: EixoY 0.82 s, Voron 13.31 s. Both changed topology.",
+  "reflection": "For Voron the 9.83 s read alone consumes the entire 9.84 s tenfold target. A 10x effort needs parser and transfer changes as well as retained healing."
+}

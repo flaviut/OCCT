@@ -1,0 +1,69 @@
+{
+  "exp": 70,
+  "title": "Filter reverse references as they are read from the graph",
+  "commit": "2cee385",
+  "hypothesis": "Provide a typed sharing query at the ShareTool boundary. Keep forward-report checks unchanged and avoid copying unrelated reverse references.",
+  "intuition": "Provide a typed sharing query at the ShareTool boundary. Keep forward-report checks unchanged and avoid copying unrelated reverse references.",
+  "prediction": "Lower Voron semantic checking by 15% and complete read time by 2%.",
+  "status": "discard",
+  "metric": 10.018608422259454,
+  "resource": 1.8788528442382812,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 5.854077,
+      "read": 0.458819,
+      "transfer": 5.395258
+    },
+    {
+      "input": "voron #1",
+      "value": 17.192031,
+      "read": 5.793844,
+      "transfer": 11.398187
+    },
+    {
+      "input": "eixoy #2",
+      "value": 5.813782,
+      "read": 0.435091,
+      "transfer": 5.378691
+    },
+    {
+      "input": "voron #2",
+      "value": 17.218101,
+      "read": 5.943477,
+      "transfer": 11.274624
+    }
+  ],
+  "per_input": {
+    "eixoy": 5.833894710158387,
+    "voron": 17.205061062173854
+  },
+  "verdict": "Voron read stayed at 5.87 s; total rose from 17.02 to 17.21 s.",
+  "reflection": "Filtering the reverse sharing list before copying did not measurably reduce reader wall time.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.4251866561217556,
+        "transfer_s": 5.432901338304608,
+        "primary_metric": 5.8581149530100545
+      },
+      "voron": {
+        "read_s": 5.872776865156805,
+        "transfer_s": 11.150377004010265,
+        "primary_metric": 17.023408044500783
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.4467975128948235,
+        "transfer_s": 5.386968131266232,
+        "primary_metric": 5.833894710158387
+      },
+      "voron": {
+        "read_s": 5.868183582301085,
+        "transfer_s": 11.33623714936698,
+        "primary_metric": 17.205061062173854
+      }
+    }
+  }
+}

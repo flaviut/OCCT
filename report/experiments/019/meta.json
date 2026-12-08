@@ -1,0 +1,43 @@
+{
+  "exp": 19,
+  "title": "Avoid copying untransformed surfaces",
+  "commit": "57bd966",
+  "hypothesis": "Skip identity surface transforms in exact edge validation.",
+  "intuition": "Skip identity surface transforms in exact edge validation.",
+  "prediction": "Reduce Voron load by 3\u20136% while preserving tolerances and geometry.",
+  "status": "discard",
+  "metric": 26.39403006103138,
+  "resource": 1.7256202697753906,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 9.584255,
+      "read": 0.672883,
+      "transfer": 8.911372
+    },
+    {
+      "input": "voron #1",
+      "value": 72.60467,
+      "read": 9.693979,
+      "transfer": 62.910691
+    },
+    {
+      "input": "eixoy #2",
+      "value": 9.629723,
+      "read": 0.661021,
+      "transfer": 8.968702
+    },
+    {
+      "input": "voron #2",
+      "value": 72.424602,
+      "read": 9.870949,
+      "transfer": 62.553653
+    }
+  ],
+  "per_input": {
+    "eixoy": 9.606962101068419,
+    "voron": 72.51458010697806
+  },
+  "verdict": "No repeatable reduction relative to the preceding stack.",
+  "reflection": "Surface copying is not a controlling cost on these files."
+}

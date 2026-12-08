@@ -1,0 +1,69 @@
+{
+  "exp": 88,
+  "title": "Avoid unused interior-face distance computation",
+  "commit": "02c7a1c",
+  "hypothesis": "An interior face seed supplies UV to the root solver. Its squared distance is never read; preserve the surface evaluation and the existing face representation.",
+  "intuition": "An interior face seed supplies UV to the root solver. Its squared distance is never read; preserve the surface evaluation and the existing face representation.",
+  "prediction": "Save at least 0.06 s EixoY transfer without changing ordered extrema; a flat result remains interesting if it removes dead work without new state.",
+  "status": "discard",
+  "metric": 7.820317677037362,
+  "resource": 1.8380012512207031,
+  "measurements": [
+    {
+      "input": "eixoy #1",
+      "value": 3.954515,
+      "read": 0.430574,
+      "transfer": 3.523941
+    },
+    {
+      "input": "voron #1",
+      "value": 15.484285,
+      "read": 5.925297,
+      "transfer": 9.558988
+    },
+    {
+      "input": "eixoy #2",
+      "value": 3.941073,
+      "read": 0.418427,
+      "transfer": 3.522646
+    },
+    {
+      "input": "voron #2",
+      "value": 15.498823,
+      "read": 5.915076,
+      "transfer": 9.583748
+    }
+  ],
+  "per_input": {
+    "eixoy": 3.9477882788461436,
+    "voron": 15.49155229460737
+  },
+  "verdict": "EixoY transfer fell just 0.03 s (3.55 \u2192 3.52); Voron was flat. Ordered extrema and both imports matched.",
+  "reflection": "Avoid retaining a stale distance in the face struct for an effect below the measurement gate.",
+  "paired": {
+    "control": {
+      "eixoy": {
+        "read_s": 0.4394819357584564,
+        "transfer_s": 3.553797674191372,
+        "primary_metric": 3.993341796979066
+      },
+      "voron": {
+        "read_s": 5.940569481098172,
+        "transfer_s": 9.531904034155191,
+        "primary_metric": 15.472844369858342
+      }
+    },
+    "variant": {
+      "eixoy": {
+        "read_s": 0.4244570497682893,
+        "transfer_s": 3.5232934405022243,
+        "primary_metric": 3.9477882788461436
+      },
+      "voron": {
+        "read_s": 5.920184294223618,
+        "transfer_s": 9.571359993596731,
+        "primary_metric": 15.49155229460737
+      }
+    }
+  }
+}
